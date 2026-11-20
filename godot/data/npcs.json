@@ -1,0 +1,107 @@
+[
+  {
+    "id": "liubo",
+    "name": "柳伯",
+    "title": "梧桐村村长",
+    "sprite": "res://assets/char/npc_liubo.png",
+    "portrait": "res://assets/portrait/liubo.png",
+    "pos": [
+      10,
+      10
+    ],
+    "scene": "village",
+    "dialogue": "liubo_main1"
+  },
+  {
+    "id": "ahe",
+    "name": "阿禾",
+    "title": "村里的孩童",
+    "sprite": "res://assets/char/npc_ahe.png",
+    "portrait": "res://assets/portrait/ahe.png",
+    "pos": [
+      15,
+      15
+    ],
+    "scene": "village",
+    "dialogue": "ahe_greet",
+    "battle": {
+      "level": 1,
+      "hp": 80,
+      "mp": 20,
+      "atk": 14,
+      "def": 6,
+      "spd": 101,
+      "element": "rou",
+      "skills": [
+        "liuyun_zhan",
+        "po_feng_jue"
+      ]
+    }
+  },
+  {
+    "id": "xiaoer",
+    "name": "小二",
+    "title": "梧桐客栈跑堂",
+    "sprite": "res://assets/char/npc_xiaoer.png",
+    "portrait": "res://assets/portrait/xiaoer.png",
+    "pos": [
+      19,
+      11
+    ],
+    "scene": "village",
+    "dialogue": "xiaoer_chat"
+  },
+  {
+    "id": "laotie",
+    "name": "老铁",
+    "title": "村中铁匠",
+    "sprite": "res://assets/char/npc_laotie.png",
+    "portrait": "res://assets/portrait/laotie.png",
+    "pos": [
+      21,
+      15
+    ],
+    "scene": "village",
+    "dialogue": "laotie_ore"
+  },
+  {
+    "id": "yaopo",
+    "name": "药婆",
+    "title": "药庐主人",
+    "sprite": "res://assets/char/npc_yaopo.png",
+    "portrait": "res://assets/portrait/yaopo.png",
+    "pos": [
+      7,
+      14
+    ],
+    "scene": "village",
+    "dialogue": "yaopo_herb"
+  },
+  {
+    "id": "sunsao",
+    "name": "孙嫂",
+    "title": "洗衣妇",
+    "sprite": "res://assets/char/npc_ahe.png",
+    "portrait": "res://assets/portrait/ahe.png",
+    "pos": [
+      16,
+      13
+    ],
+    "scene": "village",
+    "dialogue": "sunsao_chat"
+  },
+  {
+    "id": "duyanbao",
+    "name": "独眼豹",
+    "title": "山贼头目",
+    "sprite": "res://assets/char/enemy_shanzei_toumu.png",
+    "portrait": "res://assets/portrait/duyanbao.png",
+    "pos": [
+      15,
+      12
+    ],
+    "scene": "village",
+    "dialogue": "boss_before",
+    "hidden": true
+  }
+]

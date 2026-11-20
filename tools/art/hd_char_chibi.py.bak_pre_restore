@@ -1,0 +1,1184 @@
+"""主角沈青崖 · 二头身 Q 版精灵表生成器（当前现役产线）。
+
+为什么换了做法（用户 m07044）：
+    「你这个做的太抽象了，参考 dsh-pet 插件做的大肥鱼 2D 模型」
+
+上一版（`hd_char_sheet.py`）是「立绘上半身 + 程序化长腿」，量出来的结果是
+    宽高比 0.587、头占全高 24%（3.4 头身）、腿占 28%、轮廓中位 (46,52,67)
+而 dsh-pet 的大肥鱼是
+    宽高比 0.809、头占全高 50%（2 头身）、腿只占 10%（露小鞋）、轮廓中位 (73,75,72)
+    亮度均值 129、暗部 p5=61（深色区域里仍能读出结构）
+→ 「抽象」不是配色问题，是**比例 + 调子**问题。本项目 `docs/DESIGN.md:6` 一直写着
+   「Q版、大头身、粗描边、柔和渐变」，是实现偏离了设计文档，不是文档错了。
+
+本脚本做四件事，全部是量出来的：
+ 1. **分带重映射**：立绘按「头 / 躯干 / 衣摆」三段各自独立的竖向与横向倍率重排，
+    头横 1.50×（放大到最宽）、躯干横 0.44×（收窄），于是头成为全身最宽处 —— 这是
+    大肥鱼逐行宽度剖面 0.44~0.48 处 97~98% 的那个特征。
+ 2. **保留立绘自己的衣摆**：衣摆段整段映射下来，下摆的弧线与垂坠是原图的，不是切出来的。
+ 3. **抬暗部**：gamma 0.80 把接近纯黑的头发从 p5≈12 抬到 ≈55，深发里重新能读出分缕；
+    不抬的话等比缩小后整块糊成黑面罩，这正是上一版「抽象」的第二个来源。
+ 4. **粗描边环**：alpha 膨胀后填浅墨色（56,50,62）压在底层，对齐大肥鱼的粗而浅的轮廓。
+
+保留自上一版、仍然有效的机制：
+  - 立绘 3.8° 前倾用 `_delean` 逐行错切扶正（否则头、裙口锚哪头都错一半）。
+  - Live2D 式烘焙期 warp 形变（用户 m06674「像纸片人」）—— 上半身帧间差异 0% → 22%。
+  - 腿只露在衣摆以下；背视换发。
+
+输出契约（与 `godot/tests/verify_player_sheet.gd` 的 53 项断言对齐，不可改）：
+    godot/assets/char/player_shenqingya.png      768×960   4 列 × 4 行，单帧 192×240
+    godot/assets/char/player_shenqingya_run.png 1152×960   6 列 × 4 行，单帧 192×240
+    行序：down / left / right / up
+    帧底**不烘焙**地面阴影（运行时 `player.gd` 的 Shadow 节点已经有了一层）
+
+用：
+    python tools/art/hd_char_chibi.py            # 出两张表
+    python tools/art/hd_char_chibi.py --preview  # 只出四方向预览图
+"""
+
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.abspath(os.path.join(HERE, "..", ".."))
+OUT_DIR = os.path.join(APP, "godot", "assets", "char")
+PORTRAIT = os.path.join(APP, "godot", "assets", "portrait", "shenqingya.png")
+
+FW, FH = 192, 240
+COLS, ROWS = 4, 4
+RUN_COLS = 6
+DIRS = ("down", "left", "right", "up")
+
+# ---------------------------------------------------------------------------
+#  立绘实测坐标（裁到 alpha bbox 后是 400×453）
+# ---------------------------------------------------------------------------
+P_HAIR_TOP = 14.0      # 发髻顶（整张立绘的 alpha 顶）
+# 发髻下沿 = 发髻与颅顶之间最窄那一行（源 y34 w=28，两侧 w=40 → 28 → 53 的非单调谷）。
+# 立绘的发髻是一颗 40×20 的小丸子，uniform 拉伸 2.0× 后变成 164×40 的横向大圆盘 ——
+# 在真实 160px 下读作一顶**帽檐**，这是「不像大肥鱼」最刺眼的一处（`_dbg_nobh_down.png`
+# 顶部那块深色扁盘）。所以发髻**不参与整头映射**，改为程序化重画（`_chibi_bun`）：
+# 尺寸自己定、不会被 2× 放大，也就能稳稳压在颅顶上。
+P_BUN_BOT = 34.0       # 发髻下沿 → 颅顶从这里开始映射
+P_CHIN = 139.0         # 下巴
+P_WAIST = 300.0        # 腰 / 裙起点
+P_HEM = 361.0          # 衣摆实色下沿（362 起整行 alpha 峰值从 255 骤降到 243，之后是淡影）
+P_AXIS_X = 138.0       # 扶正目标中轴
+P_LEAN_SLOPE = -0.0676     # 立绘拟合 center(y) = -0.0676y + 150.22 → 3.8° 前倾
+P_LEAN_INTERCEPT = 150.22
+
+# ---------------------------------------------------------------------------
+#  目标比例（帧坐标 192×240）—— 对齐 dsh-pet 大肥鱼
+# ---------------------------------------------------------------------------
+C_HEAD_TOP = 24.0      # 发顶
+C_HEAD_H = 120.0       # 头高 → 120/208 ≈ 58%（二头身偏「大头娃娃」）
+C_TOTAL_H = 188.0      # 头顶到衣摆 → 衣摆 y=212
+C_HEAD_HW = 82.0       # 头半宽 → 头宽 164px，全身最宽处（对齐大肥鱼「头占 bbox 宽 97~98%」）
+C_NECK_Y = C_HEAD_TOP + C_HEAD_H   # 144.0 下巴/颈根，躯干轮廓从这开始
+# ★ 衣摆必须在脚底**之上**留出可见的腿。第一版把衣摆画到 y=232（=脚底），
+# 结果 160px 屏幕上完全看不到腿，整张图读作「半身像被裁断」（`_ab_fish3.png` 右侧）。
+C_FOOT_Y = 232.0       # 脚底基线（衣摆 212 → 露 20px 腿脚，占全高 9%，对齐大肥鱼的 10%）
+
+# 头部横向：脸按「与竖向同一倍率」等比缩放（不拉宽），多出来的宽度全给两侧发翼。
+# 立绘脸 41px 宽 / 头 81px 宽，等比到目标头高后脸约 39px、头约 78px，再把发翼各拉伸到
+# 58.5px 半宽 —— 发是竖向纹理，拉宽不会失真；脸是识别点，横拉立刻变外星脸（踩过）。
+C_FACE_GAIN = 1.00     # 脸相对等比的额外放大，1.00 = 完全不拉
+# 脸宽 / 头宽。dsh-pet 大肥鱼实测 0.55（face 120×140 / 头 216），立绘是 0.65。
+# Q 版味道有一大半来自「小脸 + 一大团头发」，脸一宽就回到写实人像。
+C_FACE_W_RATIO = 0.55
+
+# ---------------------------------------------------------------------------
+#  姿态与形变（沿用上一版，幅度按「屏幕要动 4~5px」标定过）
+#  帧 240 高在游戏里缩到 160px（k=0.667），屏幕位移 = 帧内位移 × 0.667
+# ---------------------------------------------------------------------------
+_WALK_POSES = (
+    (+1.00, -1.00, 0.00, 0.00, 0.30),
+    (+0.25, -0.25, 0.00, 1.00, 1.00),
+    (-1.00, +1.00, 0.00, 0.00, 0.30),
+    (-0.25, +0.25, 1.00, 0.00, 1.00),
+)
+_RUN_POSES = (
+    (+1.00, -1.00, 0.00, 0.20, 0.35),
+    (+0.45, -0.55, 0.10, 0.85, 1.00),
+    (-0.10, +0.10, 0.55, 0.55, 0.55),
+    (-1.00, +1.00, 0.20, 0.00, 0.35),
+    (-0.45, +0.55, 0.85, 0.10, 1.00),
+    (+0.10, -0.10, 0.55, 0.55, 0.55),
+)
+
+# (bend 侧弯px, squash 竖向挤压比, head 头部额外偏摆px, head_rot 头部旋转度, hem 衣摆甩动px)
+_WALK_DEFORM = (
+    (-6.0, +0.030, +2.4, -3.4, +3.0),
+    (+0.0, -0.022, -1.3, +1.2, -1.6),
+    (+6.0, +0.030, -2.4, +3.4, -3.0),
+    (+0.0, -0.022, +1.3, -1.2, +1.6),
+)
+_RUN_DEFORM = (
+    (-8.0, +0.042, +3.2, -4.6, +4.4),
+    (+0.0, -0.036, -1.8, +1.8, -2.4),
+    (+4.6, +0.016, -1.0, +1.6, -1.2),
+    (+8.0, +0.042, -3.2, +4.6, -4.4),
+    (+0.0, -0.036, +1.8, -1.8, +2.4),
+    (-4.6, +0.016, +1.0, -1.6, +1.2),
+)
+
+# 形变锚点（帧坐标；chibi 上身已经按最终位置排好，所以就是绝对 y）
+U_CHIN = C_HEAD_TOP + C_HEAD_H          # 132.0
+U_NECK = U_CHIN - 16.0                  # 116.0  颈根 = 头部旋转枢轴
+U_WAIST = C_HEAD_TOP + C_TOTAL_H * 0.80  # 187.6
+U_HEM = C_HEAD_TOP + C_TOTAL_H          # 228.0
+U_TOP = C_HEAD_TOP                      # 26.0
+
+C_PANTS = (86, 100, 134)
+C_PANTS_D = (52, 62, 88)
+C_BOOT = (66, 72, 96)
+C_BOOT_L = (126, 138, 164)
+
+# 程序化身体（`_chibi_body`）的配色 —— 全部取自立绘，保证和头是同一个角色。
+# 大肥鱼的身体是「几块干净大色块 + 一条明暗分界」，没有褶子；160px 下画褶只是噪音。
+C_ROBE = (230, 236, 244)      # 白袍（略偏冷，和青蓝滚边协调）
+C_ROBE_D = (176, 188, 205)    # 白袍暗面（右侧）
+C_TRIM = (86, 168, 205)       # 青蓝滚边 / 交领
+C_TRIM_D = (56, 120, 160)     # 滚边内侧深一档
+C_SASH = (44, 78, 118)        # 深蓝腰带
+C_SASH_L = (96, 138, 180)     # 腰带高光压边
+C_LACE = (248, 250, 253)      # 裙摆蕾丝扇贝
+C_NECK = (246, 214, 186)      # 脖子皮肤
+C_NECK_D = (214, 176, 148)    # 脖子暗部
+
+TONE_GAMMA = 0.78
+TONE_CONTRAST = 1.06
+TONE_LIFT = 6.0
+
+_OUTLINE_GROW = 3
+_OUTLINE_COLOR = (56, 50, 62)
+_OUTLINE_STRENGTH = 0.90
+
+_por = None
+_chibi = None
+
+
+# ---------------------------------------------------------------------------
+#  立绘预处理
+# ---------------------------------------------------------------------------
+def portrait():
+    """立图画布（已裁到 alpha bbox，400×453）。"""
+    global _por
+    if _por is None:
+        im = Image.open(PORTRAIT).convert("RGBA")
+        _por = im.crop(im.getchannel("A").getbbox())
+    return _por
+
+
+def _delean(im):
+    """扶正立绘的 3.8° 站姿前倾（逐行水平错切）。
+
+    立绘逐行「最大连通段中心」拟合出 center(y) = -0.0676y + 150.22（残差中位 1.16px），
+    即头顶 x≈148 一路斜到衣摆口 x≈126。这是立绘本身的 contrapposto 构图。
+    只锚一端的话另一端必然错开（锚裙口头偏左 11px、锚头裙口偏右 8.6px），
+    所以先把这条斜线拉直，再统一以 P_AXIS_X 为中轴。
+    """
+    src = np.asarray(im)
+    H, W = src.shape[:2]
+    out = np.zeros_like(src)
+    for y in range(H):
+        c = P_LEAN_SLOPE * y + P_LEAN_INTERCEPT
+        dx = int(round(P_AXIS_X - c))
+        if dx == 0:
+            out[y] = src[y]
+        elif dx > 0:
+            out[y, dx:] = src[y, :W - dx]
+        else:
+            out[y, :W + dx] = src[y, -dx:]
+    return Image.fromarray(out, "RGBA")
+
+
+def _half_profile(y_dst):
+    """**躯干**目标轮廓半宽（帧坐标，FW/2 = 96 是满宽）。
+
+    上半段是「脖子 → 肩 → 裙 → 衣摆」，来自 dsh-pet 大肥鱼的逐行宽度剖面
+    （按内容归一化）：0.52~0.58 → 79~84%（颈肩收窄）、0.72~0.80 → 93~95%（裙摆）。
+
+    注意这个曲线只给**脖子以下**用。头不能按行拉伸 —— 见 `head_part()` 的注释。
+    """
+    t = (y_dst - C_NECK_Y) / max(1.0, (C_HEAD_TOP + C_TOTAL_H) - C_NECK_Y)
+    # 单位是 FW/2（96）。
+    #
+    # ★ 第一版给 0.34/0.42/0.52/0.60 → 衣摆只有 115px，而头宽 164px，比值 0.70：
+    # 轮廓读成「蘑菇」——一个大头架在一根细杆上。大肥鱼的裙摆是头宽的 93~95%
+    # （实测 0.72~0.80 高度区间 → 93~95%），所以这里整体抬高，衣摆 0.76×96×2 = 146px
+    # = 头宽的 89%，同时**仍然严格小于头**（头最宽 100% 这一条不能破）。
+    pts = ((0.00, 0.42),     # 颈根（比袖子略窄，给围巾留出层次）
+           (0.14, 0.56),     # 肩（胖乎乎，Q 版不能有直角肩）
+           (0.52, 0.68),     # 腰 / 裙
+           (1.00, 0.76))     # 衣摆（146px < 头宽 164px）
+    if t <= pts[0][0]:
+        return pts[0][1] * FW * 0.5
+    for i in range(1, len(pts)):
+        t0, v0 = pts[i - 1]
+        t1, v1 = pts[i]
+        if t <= t1:
+            f = (t - t0) / (t1 - t0)
+            f = f * f * (3.0 - 2.0 * f)
+            return (v0 + (v1 - v0) * f) * FW * 0.5
+    return pts[-1][1] * FW * 0.5
+
+
+def _face_range(row):
+    """一行里「脸」的横向范围（返回 (x0, x1) 或 None）。
+
+    判定用肤色：立绘的脸是唯一一块暖色（肤）像素，头发是近黑、衣料是白/蓝。
+    中分长发会在脸两侧垂下来，所以只取肤色像素的**最大连通段**，避免把鬓发算进去。
+    """
+    r = row[:, 0]
+    g = row[:, 1]
+    b = row[:, 2]
+    a = row[:, 3]
+    skin = (a > 140) & (r > 150) & (r - b > 28) & (r - g > 12) & (g > b)
+    idx = np.nonzero(skin)[0]
+    if len(idx) < 3:
+        return None
+    segs = []
+    s = prev = idx[0]
+    for v in idx[1:]:
+        if v - prev > 3:
+            segs.append((s, prev))
+            s = v
+        prev = v
+    segs.append((s, prev))
+    big = max(segs, key=lambda t: t[1] - t[0])
+    if big[1] - big[0] < 3:
+        return None
+    return (int(big[0]), int(big[1]))
+
+
+HEAD_T_PEAK = 0.42      # 合成头轮廓最宽处的归一化高度（0=发顶，1=下巴）
+HEAD_FILL = 1.32        # 头发横向「过量」倍率：让发量撑出圆轮廓，再被轮廓裁回来
+
+
+def _head_mask_hw(t):
+    """chibi 头的目标轮廓半宽（t: 0=发顶 → 1=下巴）。
+
+    轮廓必须是**圆的**：发顶收、颅侧最宽（t≈HEAD_T_PEAK）、下颌收。这条曲线只决定
+    「两侧发翼能张到多宽」，**不碰脸** —— 脸由 `_fit_head_row` 单独按等比映射，
+    所以不会再出现「整行塞满 → 方盒子」或「脸被拉成宽扁外星脸」这两种翻车。
+
+    与源图内容无关是刻意的：源图是写实窄长脸，它的逐行宽度不能直接决定 Q 版头型。
+    """
+    t = float(np.clip(t, 0.0, 1.0))
+    if t < HEAD_T_PEAK:               # 发顶 → 颅侧最宽：四分之一椭圆（真正的圆顶）
+        u = (HEAD_T_PEAK - t) / HEAD_T_PEAK
+        return C_HEAD_HW * math.sqrt(max(0.0, 1.0 - u * u))
+    u = (t - HEAD_T_PEAK) / (1.0 - HEAD_T_PEAK)
+    return C_HEAD_HW * (1.00 - 0.32 * (u ** 1.6))     # 脸颊 → 下巴收窄
+
+
+def _fit_head_uniform(row, sx, clip_hw):
+    """头部行：**整行统一横向倍率**（不做逐行拉伸）+ 合成轮廓裁切。
+
+    逐行按目标宽度拉伸会让同一行里脸和头发被拉成不同倍率，纹理上出现方向性
+    拖影（看起来「糊 + 抽象」）。统一倍率只做一次等比横向拉伸，纹理一致；
+    多出来的宽度由 `clip_hw` 的合成轮廓裁掉，于是头是**圆**的而不是方的。
+    """
+    a = row[:, 3]
+    idx = np.nonzero(a > 64)[0]
+    if not len(idx):
+        return np.zeros((FW, row.shape[1]), np.float32)
+    x_lo, x_hi = int(idx[0]), int(idx[-1]) + 1
+    face = _face_range(row)
+    axis_src = (face[0] + face[1] + 1) * 0.5 if face else (x_lo + x_hi) * 0.5
+    out = _row_resample(row, sx, axis_src, FW * 0.5)
+    xs = np.arange(FW, dtype=np.float32) + 0.5
+    keep = np.abs(xs - FW * 0.5) <= clip_hw
+    out[~keep] = 0.0
+    return out
+
+
+def _fit_head_row(row, half_target, face_half_target=None):
+    """头部行：**脸按等比缩放，头发两翼单独拉宽**。
+
+    这是本轮最关键的修正。单纯按行把整行塞进目标半宽，会让脸也被拉宽 ——
+    立绘脸只有 41px 宽，而头要占 176px，等比就是 4.3× 横拉，脸立刻变成
+    一张宽扁的「外星脸」（v5 第一版正是如此，4× 目检一眼就废）。
+
+    大肥鱼的做法其实也不是把脸拉宽：它是**脸小、发量巨大**（脸宽约为发宽的
+    1/4）。所以这里改成：脸段按竖向等比（不横向拉伸），把省下来的宽度全给
+    两侧的发翼 —— 发是细节、拉宽不出错，脸是识别点、一点都不能变形。
+
+    `face_half_target` 不传时按「源脸宽 × 竖向缩放」算（即脸完全不横向变形）。
+    """
+    a = row[:, 3]
+    idx = np.nonzero(a > 64)[0]
+    if not len(idx):
+        return np.zeros((FW, row.shape[1]), np.float32)
+    x_lo, x_hi = int(idx[0]), int(idx[-1]) + 1
+    face = _face_range(row)
+
+    if face is None:
+        # 没有可见脸（发髻顶、后脑），整行平均拉宽
+        src_half = max(1.0, (x_hi - x_lo) * 0.5)
+        sx = float(np.clip(half_target / src_half, 0.30, 2.60))
+        return _row_resample(row, sx, (x_lo + x_hi) * 0.5, FW * 0.5)
+
+    out = np.zeros((FW, row.shape[1]), np.float32)
+    xs = np.arange(FW, dtype=np.float32) + 0.5
+    cx = FW * 0.5
+    f0, f1 = face
+    # 脸宽 = 源脸宽 × 头部竖向缩放 × C_FACE_GAIN。用竖向缩放而不是固定比例，
+    # 是为了「脸绝不横向变形」：改头高时脸跟着等比变，不会突然变胖。
+    c_head_vsx = C_HEAD_H / max(1.0, P_CHIN - P_HAIR_TOP)
+    if face_half_target is None:
+        face_half = max(6.0, (f1 - f0 + 1) * 0.5 * c_head_vsx * C_FACE_GAIN)
+    else:
+        face_half = max(6.0, float(face_half_target))
+    face_half = min(face_half, half_target * 0.92)
+    fx_mid = (f0 + f1 + 1) * 0.5
+    s_face = float(np.clip(face_half / max(1.0, (f1 - f0 + 1) * 0.5), 0.30, 2.00))
+
+    # 1) 脸段：以脸自身中轴等比映射到画面中轴两侧
+    seg = np.abs(xs - cx) <= face_half
+    sx_src = np.clip(fx_mid + (xs - cx) / s_face, 0.0, row.shape[0] - 1.001)
+    x0 = np.floor(sx_src).astype(np.int32)
+    x1 = np.minimum(x0 + 1, row.shape[0] - 1)
+    fr = (sx_src - x0)[:, None]
+    out[seg] = (row[x0] * (1.0 - fr) + row[x1] * fr)[seg]
+
+    # 2) 发翼：源 [x_lo, f0] → 目标 [cx-face_half-half_target, cx-face_half]
+    def wing(s0, s1, d0, d1):
+        if d1 - d0 < 0.5 or s1 - s0 < 1:
+            return
+        n = int(round(d1 - d0))
+        px = (np.linspace(d0, d1 - 1, n) + 0.5).astype(np.int32)
+        ps = np.linspace(s0, s1 - 1, n)
+        si0 = np.floor(ps).astype(np.int32)
+        si1 = np.minimum(si0 + 1, row.shape[0] - 1)
+        sf = (ps - si0)[:, None]
+        vals = row[si0] * (1.0 - sf) + row[si1] * sf
+        ok = (px >= 0) & (px < FW)
+        out[px[ok]] = vals[ok]
+
+    left_edge = int(round(cx - half_target))
+    right_edge = int(round(cx + half_target))
+    face_l = int(round(cx - face_half))
+    face_r = int(round(cx + face_half))
+    wing(x_lo, f0, left_edge, face_l)
+    wing(f1 + 1, x_hi, face_r, right_edge)
+    return out
+
+
+def _row_resample(row, sx, axis_src, axis_dst):
+    """沿一行横向反查采样（以人物中轴对齐），双线性。"""
+    w_src = row.shape[0]
+    xs = np.arange(FW, dtype=np.float32)
+    src_x = axis_src + (xs + 0.5 - axis_dst) / sx
+    src_x = np.clip(src_x, 0.0, w_src - 1.001)
+    x0 = np.floor(src_x).astype(np.int32)
+    x1 = np.minimum(x0 + 1, w_src - 1)
+    f = (src_x - x0)[:, None]
+    return row[x0] * (1.0 - f) + row[x1] * f
+
+
+def _main_only(row, min_alpha=64, gap=4):
+    """只保留一行里最大的连通段（其余置 0）。
+
+    立绘腰以下有两条甩出去的长袖飘带（源 y330 处三连通段：主段 133px、两侧 30~40px），
+    缩到 Q 版体型后会变成脚边两块飘浮色块。
+    """
+    a = row[:, 3]
+    idx = np.nonzero(a > min_alpha)[0]
+    if not len(idx):
+        return row
+    segs = []
+    s = prev = idx[0]
+    for v in idx[1:]:
+        if v - prev > gap:
+            segs.append((s, prev))
+            s = v
+        prev = v
+    segs.append((s, prev))
+    big = max(segs, key=lambda t: t[1] - t[0])
+    pad = np.zeros_like(a)
+    pad[max(0, big[0] - 1):min(len(a), big[1] + 2)] = 1.0
+    return row * pad[:, None]
+
+
+def _fit_row(row, half_target):
+    """把一行「塞进」目标半宽：按该行自身主体宽度算出横向倍率，再居中对齐采样。
+
+    逐行倍率（而不是整体一个倍率）是必须的：立绘的肩膀在 y139→y160 之间从 116px
+    爆到 181px，而同一角色的裙摆只有 148px。整体缩小会保留这个「上宽下窄」，
+    与 chibi「头宽、肩窄、裙摆略张」正好相反。
+    倍率夹在 [0.30, 1.90]，避免源行很窄时（如 y260 只有 102px）被过度放大。
+    """
+    a = row[:, 3]
+    idx = np.nonzero(a > 64)[0]
+    if not len(idx):
+        return row
+    segs = []
+    s = prev = idx[0]
+    for v in idx[1:]:
+        if v - prev > 4:
+            segs.append((s, prev))
+            s = v
+        prev = v
+    segs.append((s, prev))
+    big = max(segs, key=lambda t: t[1] - t[0])
+    src_half = max(1.0, (big[1] - big[0] + 1) * 0.5)
+    sx = float(np.clip(half_target / src_half, 0.30, 2.60))
+    return _row_resample(row, sx, (big[0] + big[1] + 1) * 0.5, FW * 0.5)
+
+
+def _body_window(row, src_hw):
+    """躯干行：只保留中轴两侧 `src_hw` 以内的像素（叉腰的手臂全部砍掉）。
+
+    立绘是**双手叉腰**（akimbo）姿势：肤色实测两只手都在腰侧，最宽行 y252 跨 260px
+    （`_delean` 后的源坐标）。直接把这一行等比缩进 chibi 躯干，那两只横向伸出的
+    前臂就在腰上连成一条**深色横板**，读作「腰里横着一根杠」—— 这是「太抽象」的
+    最后一个显性来源（`_dbg_bodyunif_down.png` 中间那条）。
+
+    chibi 的身体不需要手（大肥鱼的短身体上只有袖子），所以这里用一个固定半宽窗口
+    把胳膊裁掉，只留躯干本身的衣料纹理；外形仍然由 `_half_profile` 独家决定。
+    """
+    a = row[:, 3]
+    xs = np.arange(row.shape[0], dtype=np.float32) + 0.5
+    out = row.copy()
+    out[np.abs(xs - P_AXIS_X) > src_hw] = 0.0
+    return out
+
+
+def _fit_body_uniform(row, sx, clip_hw, axis_src):
+    """躯干行：**整段统一横向倍率** + 按 `_half_profile` 裁外缘。
+
+    和头部是同一个教训（见 `_fit_head_uniform`）：逐行按目标宽度拉伸，会让每一行
+    的纹理被压成不同比例，衣褶/围巾/袖口这些斜向细节就变成一片横向条纹
+    —— 上一版躯干正是这样，读作「一块花布」。
+
+    统一倍率只做一次等比拉伸，纹理是连续的；超出身形轮廓的部分直接裁掉，
+    外形由 `_half_profile` 独家决定（粗描边随后会沿着这条轮廓走）。
+    """
+    a = row[:, 3]
+    if not (a > 64).any():
+        return np.zeros((FW, row.shape[1]), np.float32)
+    out = _row_resample(row, sx, axis_src, FW * 0.5)
+    xs = np.arange(FW, dtype=np.float32) + 0.5
+    out[np.abs(xs - FW * 0.5) > clip_hw] = 0.0
+    return out
+
+
+def _band_remap(p, bands):
+    """按 bands = [(src_y0, src_y1, dst_y0, dst_y1, mode), ...] 分段重采样到 FW×FH。
+
+    mode: "head" = 整行统一倍率 + 合成圆轮廓裁切（`_fit_head_uniform`）；
+          "body" = 整段统一倍率（`_band_uniform`）。
+    """
+    src = np.asarray(p).astype(np.float32)
+    h_p = src.shape[0]
+    out = np.zeros((FH, FW, 4), np.float32)
+
+    # 头的统一横向倍率。
+    #
+    # 取头段（发顶 .. 颅侧下沿）**逐行最大半宽**做统一倍率，整个头一次性等比拉伸，
+    # 纹理因此保持连续（不会有横向拖影），脸也跟着同倍率长，脸/头宽的比例不变。
+    #
+    # 被测范围的上界必须停在「肩线张开之前」：立绘从 y≈125 起肩膀开始外扩
+    # （y115 w=83 → y125 w=91 → y135 w=111 → y139 w=120），如果把下巴行也算进
+    # 峰值，peak_hw 会被肩膀的 60px 顶住，倍率被压到 1.4×，颅侧最宽行（y82 w=81）
+    # 只放大到 114px —— 头填不满合成轮廓，全身宽高比掉到 0.68（大肥鱼 0.81）。
+    # 之前踩过这个坑，所以峰值范围明确停在 P_CHIN - 20。
+    #
+    # 被否决的其他做法（都试过，别再回头）：
+    #   ① 逐行塞满 → 同一行里脸和头发被拉成不同倍率，脸上出现方向性拖影；
+    #   ② 按「轮廓峰值行」单点反推 → 那行源半宽只有 32px，算出 2.56×，
+    #      脸被横拉 2.5 倍，脸宽占到头的 81%（大肥鱼 55%），一眼废；
+    #   ③ 脸等比 + 发翼单独拉宽 → 发翼被拉成一片横向条纹，像糊了拖影。
+    a_all = src[:, :, 3]
+    y0h, y1h = int(P_BUN_BOT), int(P_CHIN - 20.0)
+    peak_hw = 1.0
+    for i in range(y0h, min(y1h, src.shape[0])):
+        idx = np.nonzero(a_all[i] > 64)[0]
+        if len(idx):
+            peak_hw = max(peak_hw, (idx.max() - idx.min() + 1) * 0.5)
+    head_sx = float(np.clip(C_HEAD_HW / peak_hw, 0.30, 3.20)) * HEAD_FILL
+
+    for (s0, s1, d0, d1, mode) in bands:
+        n_out = max(1, int(round(d1 - d0)))
+        for i in range(n_out):
+            ty = int(round(d0 + i))
+            if ty < 0 or ty >= FH:
+                continue
+            f = (i + 0.5) / n_out
+            sy = s0 + f * (s1 - s0)
+            y0 = int(np.floor(sy))
+            y1 = min(y0 + 1, h_p - 1)
+            w_ = sy - y0
+            row = src[y0] * (1.0 - w_) + src[y1] * w_
+            if mode == "head":
+                t = (ty - C_HEAD_TOP) / max(1.0, C_HEAD_H)
+                # 头段用**统一倍率**：纹理连续，不会出现横向拖影。
+                #
+                # 试过「逐行塞满圆轮廓」：外形确实干净了，但每一行的拉伸比都不一样，
+                # 头发被摊成一片横向条纹（`_dbg_h2_down.png` 一眼可见），比扇贝台阶更糟。
+                # 统一倍率下圆轮廓只能把外缘削一刀，剩下的缺口交给垫底的 `_back_hair`
+                # 那团光滑发量去补 —— 外形由发团决定，内部纹理由立绘决定，各管一头。
+                hr = _fit_head_uniform(row, head_sx, C_HEAD_HW)
+                xs = np.arange(FW, dtype=np.float32) + 0.5
+                hr[np.abs(xs - FW * 0.5) > _head_mask_hw(t)] = 0.0
+                out[ty] = hr
+            else:
+                # `_delean` 已经把每一行的中轴搬到 P_AXIS_X，所以这里是常量锚点。
+                # `_body_window` 砍掉叉腰的手臂 —— 否则那两只前臂会在腰上连成一条深色横板。
+                out[ty] = _fit_body_uniform(_body_window(row, C_BODY_HW_SRC), body_sx,
+                                            _half_profile(ty), P_AXIS_X)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+def _chibi_body():
+    """程序化画二头身的身体：几块干净的大色块，不画衣褶。
+
+    立绘的躯干是成年人 + 双手叉腰 + 满身斜褶，压进 chibi 轮廓后必然变成一块
+    横向条纹的皱布（这是「太抽象」在身体上的表现）。大肥鱼的身体恰恰相反 ——
+    白袍、青蓝交领、深蓝腰带、带蕾丝边的裙摆，全是**大色块 + 一条明暗分界**，
+    160px 屏幕上根本不需要褶子。所以身体整块改画。
+
+    配色沿用立绘：白袍 / 青蓝滚边 / 深蓝腰带 / 银护肩，保证和头是同一个角色。
+    """
+    SS = 3
+    W, H = FW * SS, FH * SS
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+
+    def px(v):
+        return v * SS
+
+    cx = FW * 0.5
+    hem = C_HEAD_TOP + C_TOTAL_H          # 212
+    waist = C_HEAD_TOP + C_TOTAL_H * 0.80  # 187.6
+    neck = C_NECK_Y                        # 144
+
+    # 躯干轮廓：直接采样 `_half_profile`，保证外形和设计里的曲线一致
+    # （颈 0.42 → 肩 0.56 → 腰 0.68 → 衣摆 0.76，单位 FW/2）。
+    def poly_body(y0, y1):
+        pts_l, pts_r = [], []
+        steps = 28
+        for i in range(steps + 1):
+            y = y0 + (y1 - y0) * i / steps
+            hw = _half_profile(y)
+            pts_l.append((px(cx - hw), px(y)))
+            pts_r.append((px(cx + hw), px(y)))
+        return pts_l + pts_r[::-1]
+
+    # 1) 白袍主体（颈根 → 衣摆）
+    robe = poly_body(neck - 4.0, hem)
+    d.polygon(robe, fill=C_ROBE + (255,))
+
+    # 2) 右侧暗面（光从左上来）：沿轮廓取右半边，压一层阴影
+    sh = [(px(cx + _half_profile(neck - 4.0 + (hem - neck + 4.0) * i / 20.0)),) for i in range(0)]
+    shade_pts = []
+    steps = 24
+    for i in range(steps + 1):
+        y = neck - 4.0 + (hem - neck + 4.0) * i / steps
+        shade_pts.append((px(cx + _half_profile(y) * 0.30), px(y)))
+    for i in range(steps, -1, -1):
+        y = neck - 4.0 + (hem - neck + 4.0) * i / steps
+        shade_pts.append((px(cx + _half_profile(y)), px(y)))
+    d.polygon(shade_pts, fill=C_ROBE_D + (255,))
+
+    # 3) 交领：两道斜的青色带，在胸口交叉成 V
+    v_top = neck + 2.0
+    v_bot = waist - 6.0
+    span = 30.0
+    for sgn in (-1, 1):
+        a = (px(cx - sgn * span * 0.94), px(v_top))
+        b = (px(cx - sgn * span * 0.10), px(v_bot))
+        n = 7.0 * SS
+        d.line([a, b], fill=C_TRIM + (255,), width=int(n * 1.55))
+    # 领口内衬（深一点的一条细线，压在两条滚边中间）
+    for sgn in (-1, 1):
+        a = (px(cx - sgn * span * 0.90), px(v_top + 2.0))
+        b = (px(cx - sgn * span * 0.12), px(v_bot - 1.0))
+        d.line([a, b], fill=C_TRIM_D + (230,), width=int(1.6 * SS))
+
+    # 4) 深蓝腰带 + 浅色压边
+    bh = 4.6
+    d.rectangle([px(cx - _half_profile(waist) - 0.5), px(waist - bh),
+                 px(cx + _half_profile(waist) + 0.5), px(waist + bh)],
+                fill=C_SASH + (255,))
+    d.rectangle([px(cx - _half_profile(waist) - 0.5), px(waist - bh),
+                 px(cx + _half_profile(waist) + 0.5), px(waist - bh + 1.1)],
+                fill=C_SASH_L + (255,))
+
+    # 5) 裙摆下缘：青色压边 + 一排小蕾丝扇贝（大肥鱼最显眼的那个细节）
+    #
+    # 扇贝半径必须小：第一版取 `span_hem*0.128`（≈9px）→ 160px 屏幕上是 6px 的
+    # 大白球，一串挂在裙底把腿全盖住了，读作「裙子下面吊着七个汤圆」。
+    trim_h = 4.0
+    d.rectangle([px(cx - _half_profile(hem) - 0.5), px(hem - trim_h),
+                 px(cx + _half_profile(hem) + 0.5), px(hem)], fill=C_TRIM + (255,))
+    n_sc = 9
+    span_hem = _half_profile(hem)
+    for i in range(n_sc):
+        t = (i + 0.5) / n_sc * 2.0 - 1.0
+        sx = cx + t * span_hem * 0.98
+        r = span_hem * 0.062
+        d.ellipse([px(sx - r), px(hem - trim_h - r * 0.55),
+                   px(sx + r), px(hem + r * 0.75)], fill=C_LACE + (255,))
+
+    # 6) 肩袖：两只小的泡泡袖（Q 版手臂只有袖口隆起，不做胳膊）
+    #
+    # 第一版 rw=15/rh=13 → 每只 30px 宽，在 160px 下是两颗大白球顶在肩上。
+    # Q 版的袖量应该是「肩线自然鼓出来一点」，比肩宽略窄。
+    for sgn in (-1, 1):
+        sx = cx + sgn * (_half_profile(neck + 14.0) - 7.0)
+        rw, rh2 = 8.4, 7.6
+        d.ellipse([px(sx - rw), px(neck + 1.0), px(sx + rw), px(neck + rh2 * 2.1)],
+                  fill=C_ROBE + (255,))
+        d.arc([px(sx - rw), px(neck + 1.0), px(sx + rw), px(neck + rh2 * 2.1)],
+              18, 162, fill=C_ROBE_D + (255,), width=int(1.5 * SS))
+        # 袖口滚边
+        d.arc([px(sx - rw * 0.94), px(neck + rh2 * 1.34), px(sx + rw * 0.94), px(neck + rh2 * 2.02)],
+              8, 172, fill=C_TRIM + (255,), width=int(2.1 * SS))
+
+    # 7) 脖子（被下巴盖住一半，露出来的部分算皮肤）
+    d.rectangle([px(cx - 13.0), px(neck - 8.0), px(cx + 13.0), px(neck + 7.0)],
+                fill=C_NECK + (255,))
+    d.polygon([(px(cx - 13.0), px(neck - 8.0)), (px(cx + 13.0), px(neck - 8.0)),
+               (px(cx + 13.0), px(neck - 2.0)), (px(cx - 13.0), px(neck - 2.0))],
+              fill=C_NECK_D + (255,))
+
+    # 8) 两只小手：从裙侧露出来一点点。
+    #
+    # 没有手时，整个人读作「一块梯形 + 一个头」；大肥鱼的两只手虽然只露出一点，
+    # 但它们给了「这是个能动的生物」的信号。位置贴着裙侧、高度在腰下一点，
+    # 半径小到只比袖口大一圈 —— 大了就变成举着两个拳头。
+    for sgn in (-1, 1):
+        hy = waist + 10.0
+        hx = cx + sgn * (_half_profile(hy) - 2.0)
+        d.ellipse([px(hx - 5.2), px(hy - 4.4), px(hx + 5.2), px(hy + 4.8)],
+                  fill=C_NECK + (255,))
+        d.arc([px(hx - 5.2), px(hy - 4.4), px(hx + 5.2), px(hy + 4.8)],
+              320, 60, fill=C_NECK_D + (200,), width=int(1.4 * SS))
+
+    return lay.resize((FW, FH), Image.LANCZOS)
+
+
+def _recolor_hair(img):
+    """把立绘头发的**颜色**换成平滑的 cel 色阶，只保留它的 alpha 形状。
+
+    为什么不能只做颜色重映射：立绘头发是暖棕色的**写实发丝**（每根都带自己的
+    高光与阴影），横向拉伸 2 倍后变成一片「草垛」——160px 屏幕上读作一团带
+    横向条纹的褐色噪点。只按亮度重映射到灰阶，条纹还在（实测过，仍然像干草）。
+    大肥鱼的头发相反：两三个平滑色阶的大色块，看不出单根发丝。
+
+    所以这里**丢掉纹理、只留形状**：用「离轮廓边缘多远」当明暗坐标
+    （`_hair_depth` 连续腐蚀 5 次近似距离场），边缘压暗、内部提亮、左上角再
+    加一道斜向高光。刘海的形状与鬓发走势是设计真值，必须保留；颜色可以整片重画。
+    """
+    arr = np.asarray(img).astype(np.float32)
+    r, g, b, al = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
+    # 肤色判据与 `_face_mask` 一致：脸不能被当头发染色
+    skin = (al > 90) & (r > 138) & (r - b > 16) & (r - g > 5) & (g > b)
+    # ★ 必须再乘一个「脸所在的椭圆」：立绘的暖棕发丝高光与皮肤在 RGB 上完全
+    # 同判据（红通道高、红减蓝大），只靠颜色分类会在两颊外侧留下一撮撮没被染色
+    # 的棕色噪点。但窗口又不能太小 —— 窗口比脸窄时，额头的皮肤会被当头发染色，
+    # 于是 `_face_mask` 在额头上找不到肤色，脸的上沿被削成一条直线（实测 `_dbg_b16`）。
+    # 所以用一个**略大于脸的椭圆**（脸宽 0.55 头宽 → 这里给 0.68 留余量）。
+    yy_g = np.arange(FH, dtype=np.float32)[:, None]
+    xx_g = np.arange(FW, dtype=np.float32)[None, :]
+    cy_f = (C_HEAD_TOP + 34.0 + C_NECK_Y) * 0.5
+    hh_f = max(1.0, (C_NECK_Y - C_HEAD_TOP - 34.0) * 0.62)
+    win = (((xx_g - FW * 0.5) / (C_HEAD_HW * 0.68)) ** 2
+           + ((yy_g - cy_f) / hh_f) ** 2) < 1.0
+    skin = skin & win
+    hair = (al > 40) & (~skin)
+    if not hair.any():
+        return img
+
+    # 连续 5 次 MinFilter(3) ≈ 到边缘的棋盘距离（每次腐蚀 1px）
+    m = Image.fromarray(np.where(hair, 255, 0).astype(np.uint8), "L")
+    depth = np.zeros((FH, FW), np.float32)
+    cur = m
+    for i in range(1, 6):
+        cur = cur.filter(ImageFilter.MinFilter(3))
+        d = np.asarray(cur).astype(np.float32) / 255.0
+        depth = np.maximum(depth, d * i)
+    depth = np.clip(depth / 4.0, 0.0, 1.0)
+    # 内部再平滑一点，避免 5 级台阶读成同心环
+    depth = np.asarray(
+        Image.fromarray((depth * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(2.2))
+    ).astype(np.float32) / 255.0
+
+    yy = np.arange(FH, dtype=np.float32)[:, None]
+    xx = np.arange(FW, dtype=np.float32)[None, :]
+    # 左上斜向高光：头顶偏左最亮，向右下衰减
+    hl = np.clip(1.0 - ((xx - FW * 0.30) / (FW * 0.62)) ** 2 - ((yy - C_HEAD_TOP - 24.0) / (C_HEAD_H * 0.85)) ** 2, 0.0, 1.0)
+
+    c0 = np.array(C_HAIR_D, np.float32)   # 边缘
+    c1 = np.array(C_HAIR, np.float32)     # 主体
+    c2 = np.array(C_HAIR_L, np.float32)   # 高光
+
+    t = depth[..., None]
+    base = c0 + (c1 - c0) * t
+    base = base + (c2 - base) * (hl[..., None] * t * 0.80)
+    for k in range(3):
+        arr[:, :, k] = np.where(hair, base[:, :, k], arr[:, :, k])
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+
+
+def upper():
+    """立绘 → 二头身 Q 版上身（已排在帧内的最终位置，含头）。
+
+    头用立绘（`_band_remap` 头段）；**身体改为程序化绘制**（`_chibi_body`）。
+
+    为什么身体不能再用立绘：立绘是双手叉腰的成年人半身像，躯干上全是斜向衣褶与
+    腰带流苏。把它压进 chibi 轮廓，无论用统一倍率还是逐行倍率，那些斜褶都会被
+    重新采样成一片**横向条纹**，读作「一块皱布」（`_dbg_arm_down.png` 那段腰腹）。
+    大肥鱼的身体恰恰相反：**几块干净的大色块**（白袍、蓝领、深蓝腰带、蕾丝裙边），
+    160px 下一条褶子都不需要。所以这里把身体整块换掉 —— 立绘只贡献头。
+    """
+    global _chibi
+    if _chibi is not None:
+        return _chibi
+    p = _delean(portrait())
+    bands = [
+        # 头段从**发髻下沿**开始，发髻本身不参与映射 —— 那颗 40×20 的小丸子被
+        # uniform 2.0× 放大后成为 164×40 的横向大圆盘，在 160px 下读作「帽檐」。
+        # 发髻并进 `_back_hair` 那团发量里重画（尺寸自己定，不会被放大）。
+        (P_BUN_BOT, P_CHIN, C_HEAD_TOP, C_NECK_Y, "head"),
+    ]
+    head = _band_remap(p, bands)
+    head = _recolor_hair(head)
+    body = _chibi_body()
+    body.alpha_composite(head)      # 头压在身体上，下巴盖住脖子
+    _chibi = body
+    return _chibi
+
+
+def upper_x():
+    """上身左上角 x。chibi 上身已经是整帧画布，横向居中done在里面，恒为 0。"""
+    return 0
+
+
+def head_box():
+    """头在帧内的 bbox (x0, y0, x1, y1) —— 背视换发要用真实尺寸，不能用魔法数。"""
+    a = np.asarray(upper())[:, :, 3]
+    top = int(C_HEAD_TOP) - 2
+    bot = int(C_HEAD_TOP + C_HEAD_H) + 2
+    sub = a[max(0, top):min(FH, bot)]
+    ys, xs = np.nonzero(sub > 128)
+    if not len(xs):
+        return (FW // 2 - 40, int(C_HEAD_TOP), FW // 2 + 40, int(C_HEAD_TOP + C_HEAD_H))
+    return (int(xs.min()), int(ys.min()) + top, int(xs.max()) + 1, int(ys.max()) + 1)
+
+
+# ---------------------------------------------------------------------------
+#  调子：抬暗部 + 加对比（对齐大肥鱼 lum_mean 129 / p5 61）
+# ---------------------------------------------------------------------------
+def tone(img, gamma=TONE_GAMMA, contrast=TONE_CONTRAST, lift=TONE_LIFT):
+    """立绘的头发接近纯黑，等比缩小后整块糊成黑面罩 —— 这是「抽象」的第二个来源。
+
+    gamma 0.78 把 p5 从 ~12 抬到 ~55，深发里重新能读出分缕；再补一点对比把
+    高光顶回来（否则整幅发灰）。只作用于 RGB，alpha 原样保留。
+    """
+    a = np.asarray(img).astype(np.float32)
+    rgb = a[:, :, :3]
+    g = 255.0 * np.power(np.clip(rgb, 0, 255) / 255.0, gamma)
+    a[:, :, :3] = np.clip((g - 128.0) * contrast + 128.0 + lift, 0, 255)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+# ---------------------------------------------------------------------------
+#  Live2D 式烘焙期形变（用户 m06674「这像个纸片人一样」/ m06682「参考live2d?」）
+# ---------------------------------------------------------------------------
+def _grid_sample(src, xs, ys):
+    """反向双线性采样。src 是 HxWx4 float32，xs/ys 是输出网格上的源坐标。"""
+    h, w = src.shape[:2]
+    xs = np.clip(xs, 0.0, w - 1.001)
+    ys = np.clip(ys, 0.0, h - 1.001)
+    x0 = np.floor(xs).astype(np.int32)
+    y0 = np.floor(ys).astype(np.int32)
+    fx = (xs - x0)[..., None]
+    fy = (ys - y0)[..., None]
+    x1 = np.minimum(x0 + 1, w - 1)
+    y1 = np.minimum(y0 + 1, h - 1)
+    top = src[y0, x0] * (1.0 - fx) + src[y0, x1] * fx
+    bot = src[y1, x0] * (1.0 - fx) + src[y1, x1] * fx
+    return top * (1.0 - fy) + bot * fy
+
+
+def _warp_upper(layer, bend=0.0, squash=0.0, head=0.0, head_rot=0.0, hem=0.0):
+    """对整层上身算连续位移场再反向采样（Live2D warp deformer 的做法）。
+
+    不切件，所以头发/围巾/衣摆会跟着一起弯，不会出现拆件接缝。
+    五项位移场：
+      bend      整体侧弯，(1-t)^1.55 加权 → 衣摆不动、头顶摆幅最大（脚站地上，上身摆）
+      head      头部额外偏摆，smoothstep 加权 → 头比躯干多走一点，产生滞后/惯性
+      head_rot  头部绕颈点旋转（度），只作用于头部权重区
+      hem       衣摆横向甩动，只在下半段且 ^1.8 加速 → 布料末端甩得更多
+      squash    竖向挤压，以衣摆为锚点向上压（正值=变矮变壮）
+    """
+    src = np.asarray(layer).astype(np.float32)
+    h, w = src.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    t = np.clip((yy - U_TOP) / max(1.0, U_HEM - U_TOP), 0.0, 1.0)
+    dx = bend * np.power(1.0 - t, 1.55)
+
+    hwt = np.clip((U_NECK - yy) / max(1.0, U_NECK - U_TOP), 0.0, 1.0)
+    hwt = hwt * hwt * (3.0 - 2.0 * hwt)             # smoothstep
+    dx = dx + head * hwt
+
+    ewt = np.clip((yy - U_WAIST) / max(1.0, U_HEM - U_WAIST), 0.0, 1.0)
+    dx = dx + hem * np.power(ewt, 1.8)
+
+    xs = xx - dx
+    ys = yy
+    if abs(head_rot) > 1e-6:
+        px, py = w * 0.5, U_NECK
+        ang = math.radians(head_rot)
+        ca, sa = math.cos(ang), math.sin(ang)
+        rx, ry = xx - px, yy - py
+        xs = xs + (rx * ca - ry * sa + px - xx) * hwt
+        ys = ys + (rx * sa + ry * ca + py - yy) * hwt
+    if abs(squash) > 1e-6:
+        ys = U_HEM - (U_HEM - ys) * (1.0 + squash)
+
+    out = np.clip(_grid_sample(src, xs, ys), 0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+# ---------------------------------------------------------------------------
+#  腿脚：二头身只露「裙下小鞋 + 一截短腿」
+# ---------------------------------------------------------------------------
+def _taper(d, p0, p1, w0, w1, color, alpha):
+    """锥形肢体（起点半宽 w0，终点半宽 w1）。"""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dy) or 1e-6
+    nx, ny = -dy / L, dx / L
+    d.polygon([(p0[0] + nx * w0, p0[1] + ny * w0),
+               (p1[0] + nx * w1, p1[1] + ny * w1),
+               (p1[0] - nx * w1, p1[1] - ny * w1),
+               (p0[0] - nx * w0, p0[1] - ny * w0)], fill=tuple(color) + (alpha,))
+
+
+def _legs(img, side, pose, anim, face=1):
+    """短腿 + 圆头小靴。
+
+    二头身的关键不是「腿画得好看」，是**腿根本不该长**：大肥鱼逐行宽度剖面里
+    腿只占最后 10%（0.90~1.00），是露出来的小鞋而不是两根柱子。上一版腿占 28%、
+    还是两根带膝关节的柱子 —— 那是「抽象」的第三个来源。
+
+    这里腿的上沿埋进衣摆 14px（y≈214 起），只露圆头靴 + 鞋底，读作「裙下露脚」。
+    """
+    SS = 3
+    layer = Image.new("RGBA", (FW * SS, FH * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    la, lb, lift_a, lift_b, bob = pose
+    span = 1.0 if anim == "walk" else 1.3
+    foot_y = C_FOOT_Y - bob * 1.6
+    cx = FW * 0.5
+
+    specs = ((la, lift_a, -1.0), (lb, lift_b, 1.0))
+    for i, (swing, lift, sgn) in enumerate(specs):
+        if side:
+            hx = cx - face * swing * 8.0 * span + face * sgn * 2.6
+        else:
+            hx = cx + sgn * 13.0 + swing * 2.2 * sgn
+        f = foot_y - lift * 5.5
+        back = (i == 1)
+        leg_c = C_PANTS_D if back else C_PANTS
+        boot_c = (48, 53, 70) if back else C_BOOT
+
+        x = hx * SS
+        top = (f - 30.0) * SS
+        ank = (f - 10.0) * SS
+        hw_t, hw_a = 8.0 * SS, 6.0 * SS
+        _taper(d, (x, top), (x, ank), hw_t, hw_a, leg_c, 255)
+        # 柱面明暗：受光侧亮带 / 背光侧暗带
+        d.polygon([(x - hw_t * 0.96, top), (x - hw_t * 0.20, top),
+                   (x - hw_a * 0.20, ank), (x - hw_a * 0.96, ank)],
+                  fill=tuple(min(255, int(v * 1.16)) for v in leg_c) + (255,))
+        d.polygon([(x + hw_t * 0.42, top), (x + hw_t, top),
+                   (x + hw_a, ank), (x + hw_a * 0.42, ank)],
+                  fill=tuple(int(v * 0.78) for v in leg_c) + (255,))
+
+        # 圆头靴：鞋身 + 鞋面高光 + 鞋底
+        hw, hh = 10.0 * SS, 6.8 * SS
+        y = f * SS
+        toe = sgn * 2.0 * SS
+        d.ellipse((x - hw + toe, y - hh * 1.95, x + hw + toe, y + hh * 0.30),
+                  fill=tuple(boot_c) + (255,))
+        d.ellipse((x - hw * 0.86 + toe, y - hh * 1.78,
+                   x + hw * 0.48 + toe, y - hh * 0.30),
+                  fill=tuple(min(255, int(v * 1.34)) for v in boot_c) + (255,))
+        d.ellipse((x - hw * 0.94 + toe, y - hh * 0.52,
+                   x + hw * 0.94 + toe, y + hh * 0.30), fill=(40, 44, 60, 255))
+
+    small = layer.resize((FW, FH), Image.LANCZOS)
+    img.alpha_composite(small)
+
+
+# ---------------------------------------------------------------------------
+#  背视换头
+# ---------------------------------------------------------------------------
+def _hair_tex(bw, bh, lift=58.0, gain=0.88):
+    """立绘头顶的纯发区 → 拉伸 + 抬黑，让后脑有发丝层次（不是一块黑）。"""
+    src = portrait().crop((100, 18, 255, 62)).convert("RGB").resize((bw, bh), Image.LANCZOS)
+    a = np.asarray(src).astype(np.float32) * gain + lift
+    out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB")
+    g = np.linspace(1.06, 0.80, bh).astype(np.float32)
+    m = np.clip(g * 255.0, 0, 255).astype(np.uint8)[:, None] * np.ones((1, bw), np.uint8)
+    gm = Image.fromarray(m, "L")
+    return ImageChops.multiply(out, Image.merge("RGB", (gm, gm, gm)))
+
+
+def _cover_face_for_back(img):
+    """背视：把「正面的头」换成程序化后脑。
+
+    为什么不再用立绘纹理：旧实现从立绘 `crop` 真发丝（`_hair_tex`）再贴一颗立绘银
+    发饰。那套是**暖棕写实发丝**，与前面三个方向新画的蓝灰发团不是一种东西 —— 背视
+    会突然变成「一个棕发真人后脑」，比不换还跳。这里只用 `C_HAIR` 系列色块重画。
+
+    层序（顺序错了就会被下一条盖住）：
+      1. 高马尾（画在后脑**后面**，只从两侧与下缘露出一点）
+      2. 后脑：竖向渐变 + 左上柔光 + 下缘一道暗压 + 两缕极淡分缕
+      3. 银箍短弧 + 小髻（都**不写进轮廓**，只作轮廓内的装饰）
+    """
+    x0, y0, x1, y1 = head_box()
+    cx = (x0 + x1) * 0.5
+    hw = (x1 - x0) * 0.5
+    head_top = float(y0)
+    chin = float(y1)
+    hh = max(1.0, (chin - head_top) * 0.5)
+
+    # 遮罩：头段的真实 alpha（含下巴以下一小条脖子，避免「头发球下面一圈肉色」）
+    ua = np.asarray(img)
+    alpha = ua[:, :, 3]
+    msk_arr = np.where(alpha > 64, 255, 0).astype(np.uint8)
+    top_i = max(0, int(head_top) - 1)
+    bot_i = min(FH, int(chin) + 1)
+    msk_arr[:top_i] = 0
+    msk_arr[bot_i:] = 0
+    msk = Image.fromarray(msk_arr, "L")
+
+    lay = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+
+    # ---- 1) 高马尾：细长一条，从颅顶偏后垂下，只比轮廓宽一点点 ----
+    pon_top = head_top + hh * 0.62
+    pon_bot = chin + hh * 0.30
+    pw_t = hw * 0.26
+    pw_b = hw * 0.15
+    pd = ImageDraw.Draw(lay)
+    pd.polygon([(cx - pw_t, pon_top),
+                (cx - pw_t * 1.14, pon_top + (pon_bot - pon_top) * 0.48),
+                (cx - pw_b, pon_bot), (cx + pw_b, pon_bot),
+                (cx + pw_t * 1.14, pon_top + (pon_bot - pon_top) * 0.48),
+                (cx + pw_t, pon_top)], fill=C_HAIR + (255,))
+    pd.ellipse([cx - pw_b * 1.20, pon_bot - hh * 0.20,
+                cx + pw_b * 1.20, pon_bot + hh * 0.10], fill=C_HAIR + (255,))
+    # 马尾根部一道暗压，让它和后脑分开（否则两块同色拼成一片）
+    pd.rectangle([cx - pw_t * 0.62, pon_top - hh * 0.02,
+                  cx + pw_t * 0.62, pon_top + hh * 0.06], fill=C_HAIR_D + (255,))
+
+    # ---- 2) 后脑：竖向渐变 + 左上柔光 + 下缘暗压 ----
+    grad = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    gtop = int(max(0, head_top - 1))
+    gbot = int(min(FH, chin + 1))
+    for yy in range(gtop, gbot):
+        t = (yy - gtop) / max(1.0, float(gbot - gtop))
+        c = tuple(int(round(C_HAIR[k] + (C_HAIR_D[k] - C_HAIR[k]) * t)) for k in range(3))
+        gd.line([(0, yy), (FW, yy)], fill=c + (255,))
+    grad.putalpha(msk)
+    lay.alpha_composite(grad)
+
+    sheen = Image.new("L", (FW, FH), 0)
+    ImageDraw.Draw(sheen).ellipse([cx - hw * 0.92, head_top + hh * 0.10,
+                                   cx - hw * 0.02, head_top + hh * 1.16], fill=255)
+    sheen = sheen.filter(ImageFilter.GaussianBlur(hh * 0.36)).point(lambda v: int(v * 0.55))
+    shl = Image.new("RGBA", (FW, FH), C_HAIR_L + (0,))
+    shl.putalpha(ImageChops.multiply(sheen, msk))
+    lay.alpha_composite(shl)
+
+    gloom = Image.new("L", (FW, FH), 0)
+    ImageDraw.Draw(gloom).ellipse([cx - hw * 0.20, chin - hh * 0.46,
+                                   cx + hw * 1.02, chin + hh * 0.30], fill=255)
+    gloom = gloom.filter(ImageFilter.GaussianBlur(hh * 0.30)).point(lambda v: int(v * 0.42))
+    gll = Image.new("RGBA", (FW, FH), C_HAIR_D + (0,))
+    gll.putalpha(ImageChops.multiply(gloom, msk))
+    lay.alpha_composite(gll)
+
+    # 两缕极淡分缕（屏幕上 0.5px 级）：没有它后脑是一块均匀深色，读作「戴了头盔」
+    strand = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(strand)
+    for sgn in (-1, 1):
+        for k, (ox, tx) in enumerate(((0.16, 0.46), (0.34, 0.68))):
+            x_a = cx + sgn * hw * ox
+            x_b = cx + sgn * hw * tx
+            y_a = head_top + hh * 0.10
+            y_b = chin - hh * (0.06 + 0.10 * k)
+            pts = []
+            for i in range(11):
+                u = i / 10.0
+                xx = x_a + (x_b - x_a) * u + sgn * hw * 0.10 * math.sin(u * math.pi)
+                pts.append((xx, y_a + (y_b - y_a) * u))
+            sd.line(pts, fill=C_HAIR_L + (105,), width=max(1, int((1.7 - k * 0.25) * HAIR_SS)),
+                    joint="curve")
+    strand = strand.filter(ImageFilter.GaussianBlur(0.5))
+    lay.alpha_composite(strand)
+
+    # ---- 3) 银箍短弧 + 小髻（只作轮廓内的装饰，**不写进轮廓**）----
+    lay2 = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay2)
+    band_rx = C_HEAD_HW * 0.40
+    ld.arc([cx - band_rx, head_top - 3.0, cx + band_rx, head_top + 27.0],
+           238, 302, fill=C_BUN_BAND + (255,), width=max(2, int(2.0 * HAIR_SS)))
+    ld.arc([cx - band_rx * 0.97, head_top - 4.0, cx + band_rx * 0.97, head_top + 24.0],
+           240, 300, fill=C_BUN_BAND_L + (255,), width=max(1, int(1.1 * HAIR_SS)))
+    bun_r = C_HEAD_HW * 0.17
+    ld.ellipse([cx - bun_r, head_top - bun_r * 0.55, cx + bun_r, head_top + bun_r * 1.15],
+               fill=C_BUN + (255,))
+    ld.arc([cx - bun_r, head_top - bun_r * 0.55, cx + bun_r, head_top + bun_r * 1.15],
+           205, 330, fill=C_BUN_D + (230,), width=max(1, int(1.4 * HAIR_SS)))
+    lay.alpha_composite(lay2)
+
+    img.alpha_composite(lay)
+
+
+def draw_char(direction, frame, anim="walk"):
+    poses = _WALK_POSES if anim == "walk" else _RUN_POSES
+    dtb = _WALK_DEFORM if anim == "walk" else _RUN_DEFORM
+    pose = poses[frame % len(poses)]
+    bob = pose[4]
+    bend, squash, head, head_rot, hem = dtb[frame % len(dtb)]
+
+    side = direction in ("left", "right")
+    flip = direction == "left"
+    up = direction == "up"
+
+    img = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+
+    # 1) 腿在小鞋层面先画（会被衣摆盖住上半段）
+    legs = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    _legs(legs, side, pose, anim, face=(-1 if flip else 1))
+    img.alpha_composite(legs)
+
+    # 1.5) 垫底的发团（光滑发量）—— 返回它的轮廓遮罩，下一步用来**裁立绘的头发**。
+    img, hair_msk = _back_hair(img, side=side, flip=flip)
+
+    # 2) 上身落位 + Live2D 式形变
+    up_layer = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    _place_upper(up_layer, side, flip, bob)
+
+    # 2.3) 把立绘自己的头发裁进发团轮廓里。
+    #
+    # 只裁**头段**（发顶到下巴），躯干/衣摆照旧 —— 发团的遮罩也只在头段有意义。
+    # 裁完立绘那条扇贝状碎发边就没了，外形由发团独家决定，立绘只提供团内部的纹理。
+    a = np.asarray(up_layer).astype(np.float32)
+    hm = np.asarray(hair_msk).astype(np.float32) / 255.0
+    y0h = max(0, int(C_HEAD_TOP))
+    y1h = min(FH, int(C_NECK_Y))
+    gain = np.ones((FH, FW), np.float32)
+    gain[y0h:y1h, :] = hm[y0h:y1h, :]
+    a[:, :, 3] *= gain
+    up_layer = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+    # 2.5) 朝向前方的三个方向：把立绘上的**写实脸**换成 Q 版脸。
+    #      必须在 warp 之前画，这样头部的旋转/偏摆会带着五官一起动（否则脸会
+    #      留在原地、头转走了 —— 比不形变还假）。背视换整颗头，不需要脸。
+    if not up:
+        up_layer = _chibi_face(up_layer, C_HEAD_TOP - 6.0, side=side, hair_msk=hair_msk)
+
+    up_layer = _warp_upper(up_layer, bend=bend, squash=squash, head=head,
+                           head_rot=head_rot, hem=hem)
+    img.alpha_composite(up_layer)
+
+    # 3) 背视：换掉脸
+    if up:
+        _cover_face_for_back(img)
+
+    # 4) 发髻已在 `_back_hair` 里并进发团（不单独画球，避免「头顶顶个碗」）
+
+    # 5) 统一粗描边
+    return _thick_outline(img)
+
+
+# ---------------------------------------------------------------------------
+#  出表
+# ---------------------------------------------------------------------------
+def build_sheet():
+    sheet = Image.new("RGBA", (FW * COLS, FH * ROWS), (0, 0, 0, 0))
+    for r, dirn in enumerate(DIRS):
+        for c in range(COLS):
+            sheet.alpha_composite(draw_char(dirn, c, "walk"), (c * FW, r * FH))
+    return sheet
+
+
+def build_run_sheet():
+    sheet = Image.new("RGBA", (FW * RUN_COLS, FH * ROWS), (0, 0, 0, 0))
+    for r, dirn in enumerate(DIRS):
+        for c in range(RUN_COLS):
+            sheet.alpha_composite(draw_char(dirn, c, "run"), (c * FW, r * FH))
+    return sheet
+
+
+def report():
+    """打印与大肥鱼同口径的测量，用于验收比例是否达标。"""
+    for dirn in DIRS:
+        fr = draw_char(dirn, 0, "walk")
+        a = np.asarray(fr)
+        al = a[:, :, 3]
+        ys, xs = np.nonzero(al > 128)
+        W, H = int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)
+        head_w = 0
+        for yy in range(ys.min(), ys.min() + int(H * 0.5)):
+            row = np.nonzero(al[yy] > 128)[0]
+            if len(row):
+                head_w = max(head_w, row.max() - row.min() + 1)
+        body_w = 0
+        for yy in range(ys.min() + int(H * 0.5), ys.max() + 1):
+            row = np.nonzero(al[yy] > 128)[0]
+            if len(row):
+                body_w = max(body_w, row.max() - row.min() + 1)
+        rgb = a[:, :, :3][al > 128].astype(np.float32)
+        lum = rgb.mean(axis=1)
+        print("%-5s bbox=(%d,%d,%d,%d) W=%d H=%d aspect=%.3f head=%.0f%% widest=%s "
+              "lum=%.0f [%d..%d] fill=%.0f%%" % (
+                  dirn, xs.min(), ys.min(), xs.max(), ys.max(), W, H,
+                  W / float(H), 100.0 * head_w / W, "Y" if head_w >= body_w else "N",
+                  lum.mean(), np.percentile(lum, 5), np.percentile(lum, 95),
+                  100.0 * H / FH))
+
+
+def main(argv):
+    if "--preview" in argv:
+        sc = 3
+        bg = Image.new("RGB", (FW * sc * 4 + 40, FH * sc + 30), (240, 242, 248))
+        d = ImageDraw.Draw(bg)
+        for i, dirn in enumerate(DIRS):
+            fr = draw_char(dirn, 0, "walk")
+            big = fr.resize((FW * sc, FH * sc), Image.LANCZOS)
+            x = 10 + i * (FW * sc + 8)
+            bg.paste(big, (x, 26), big)
+            d.text((x, 8), dirn, fill=(20, 20, 30))
+        out = os.path.join(APP, "_chibi_preview.png")
+        bg.save(out)
+        print("saved", out, bg.size)
+        report()
+        return 0
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+    s1 = build_sheet()
+    s1.save(os.path.join(OUT_DIR, "player_shenqingya.png"))
+    print("saved player_shenqingya.png", s1.size)
+    s2 = build_run_sheet()
+    s2.save(os.path.join(OUT_DIR, "player_shenqingya_run.png"))
+    print("saved player_shenqingya_run.png", s2.size)
+    report()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

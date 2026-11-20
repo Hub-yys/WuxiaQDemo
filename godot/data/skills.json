@@ -1,0 +1,251 @@
+[
+	{
+		"id": "liuyun_zhan",
+		"name": "流云斩",
+		"desc": "剑走轻灵，如流云掠空，一击破敌。",
+		"type": "external",
+		"element": "xun",
+		"power": 150,
+		"mp_cost": 0,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "slash_blue",
+		"icon": "res://assets/ui/skill_liuyun_zhan.png"
+	},
+	{
+		"id": "po_feng_jue",
+		"name": "破风诀",
+		"desc": "蓄力于臂，一刀劈出，风为之裂。",
+		"type": "external",
+		"element": "gang",
+		"power": 195,
+		"mp_cost": 8,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "slash_red",
+		"icon": "res://assets/ui/skill_po_feng_jue.png"
+	},
+	{
+		"id": "canglang_jianqi",
+		"name": "沧浪剑气",
+		"desc": "沧浪之势，一浪高过一浪，剑气扫及四面。",
+		"type": "internal",
+		"element": "rou",
+		"power": 180,
+		"mp_cost": 12,
+		"target": "all_enemy",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "wave_blue",
+		"icon": "res://assets/ui/skill_canglang_jianqi.png"
+	},
+	{
+		"id": "qinggong_shanbu",
+		"name": "轻功·闪步",
+		"desc": "足尖轻点，身形一晃已掠出三丈，身法愈见飘忽。",
+		"type": "light",
+		"element": "xun",
+		"power": 0,
+		"mp_cost": 5,
+		"target": "self",
+		"gauge_back": 450,
+		"effects": [
+			{
+				"kind": "buff",
+				"stat": "def",
+				"value": 30,
+				"turns": 2
+			},
+			{
+				"kind": "buff",
+				"stat": "spd",
+				"value": 20,
+				"turns": 2
+			}
+		],
+		"anim": "dash_white",
+		"icon": "res://assets/ui/skill_qinggong_shanbu.png"
+	},
+	{
+		"id": "zhi_xue_jue",
+		"name": "止血诀",
+		"desc": "点穴封脉，真气渡入，血自止而伤自愈。",
+		"type": "internal",
+		"element": "rou",
+		"power": 0,
+		"mp_cost": 10,
+		"target": "ally",
+		"gauge_back": 0,
+		"effects": [
+			{
+				"kind": "heal",
+				"value": 45
+			},
+			{
+				"kind": "buff",
+				"stat": "def",
+				"value": 10,
+				"turns": 2
+			}
+		],
+		"anim": "heal_green",
+		"icon": "res://assets/ui/skill_zhi_xue_jue.png"
+	},
+	{
+		"id": "wutong_jianfa",
+		"name": "梧桐剑法",
+		"desc": "梧桐叶落，剑随叶走；一叶一锋，秋风扫尽。",
+		"type": "external",
+		"element": "gang",
+		"power": 225,
+		"mp_cost": 14,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "slash_gold",
+		"icon": "res://assets/ui/skill_wutong_jianfa.png"
+	},
+	{
+		"id": "sixiang",
+		"name": "撕咬",
+		"desc": "低吼一声扑上，露齿便咬。",
+		"type": "external",
+		"element": "gang",
+		"power": 95,
+		"mp_cost": 0,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "bite_brown",
+		"icon": "res://assets/ui/skill_sixiang.png"
+	},
+	{
+		"id": "shanzei_kan",
+		"name": "山贼刀法",
+		"desc": "野路子的刀，胜在又狠又快，只求见血。",
+		"type": "external",
+		"element": "gang",
+		"power": 105,
+		"mp_cost": 0,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "slash_blue",
+		"icon": "res://assets/ui/skill_shanzei_kan.png"
+	},
+	{
+		"id": "yezhu_chong",
+		"name": "野猪冲撞",
+		"desc": "翘起獠牙闷头撞来，来势又沉又莽，撞得人眼冒金星。",
+		"type": "external",
+		"element": "gang",
+		"power": 120,
+		"mp_cost": 0,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [
+			{
+				"kind": "status",
+				"status": "stun",
+				"value": 1,
+				"turns": 1,
+				"chance": 0.15
+			}
+		],
+		"anim": "charge_brown",
+		"icon": "res://assets/ui/skill_yezhu_chong.png"
+	},
+	{
+		"id": "duzhang",
+		"name": "毒掌",
+		"desc": "掌心黑气翻涌，中者皮肉不烂而毒入脏腑。",
+		"type": "internal",
+		"element": "rou",
+		"power": 100,
+		"mp_cost": 6,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [
+			{
+				"kind": "status",
+				"status": "poison",
+				"value": 8,
+				"turns": 3
+			}
+		],
+		"anim": "palm_purple",
+		"icon": "res://assets/ui/skill_duzhang.png"
+	},
+	{
+		"id": "bianfu_si",
+		"name": "蝙蝠撕袭",
+		"desc": "蝙蝠振翅无声，自暗处掠过抓人面门。",
+		"type": "external",
+		"element": "xun",
+		"power": 85,
+		"mp_cost": 0,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "claw_dark",
+		"icon": "res://assets/ui/skill_bianfu_si.png"
+	},
+	{
+		"id": "duye_pen",
+		"name": "毒液喷射",
+		"desc": "毒蛛伏地一耸，青碧毒液激射而出。",
+		"type": "internal",
+		"element": "rou",
+		"power": 110,
+		"mp_cost": 8,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [
+			{
+				"kind": "status",
+				"status": "poison",
+				"value": 10,
+				"turns": 3
+			}
+		],
+		"anim": "spit_green",
+		"icon": "res://assets/ui/skill_duye_pen.png"
+	},
+	{
+		"id": "kuanglong_zhan",
+		"name": "狂龙斩",
+		"desc": "独眼豹的成名杀招，刀气如狂龙出海，一沾即裂。",
+		"type": "external",
+		"element": "gang",
+		"power": 120,
+		"mp_cost": 12,
+		"target": "single",
+		"gauge_back": 0,
+		"effects": [
+			{
+				"kind": "debuff",
+				"stat": "def",
+				"value": -20,
+				"turns": 2
+			}
+		],
+		"anim": "slash_dragon",
+		"icon": "res://assets/ui/skill_kuanglong_zhan.png"
+	},
+	{
+		"id": "yao_ji",
+		"name": "妖击",
+		"desc": "身形忽左忽右，转眼已在背后，刀锋随影而至。",
+		"type": "external",
+		"element": "xun",
+		"power": 105,
+		"mp_cost": 0,
+		"target": "all_enemy",
+		"gauge_back": 0,
+		"effects": [],
+		"anim": "claw_dark",
+		"icon": "res://assets/ui/skill_yao_ji.png"
+	}
+]

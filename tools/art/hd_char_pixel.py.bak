@@ -1,0 +1,643 @@
+# -*- coding: utf-8 -*-
+"""第十一版：**真正的像素画**主角，原生帧 128×160，与 NPC 同分辨率 1:1 显示。
+
+## 为什么又换产线（决定性证据，`tools/art/_m_native.py` 实测原图不是截图）
+| 单位 | 原生帧 | 屏幕显示 | 缩放 | 唯一色 | 相邻像素相同率 |
+|---|---|---|---|---|---|
+| npc_ahe | 128×160 | 160 | **1.000** | 227 | **40.3%** |
+| npc_laotie | 128×160 | 160 | 1.000 | 253 | 36.3% |
+| 第十版主角 | 192×240 | 160 | **0.667** | **8150** | **5.1%** |
+
+NPC 是**原生像素画、屏幕上 1:1**；前面十版全是**缩略画**（几千种颜色、柔和渐变、
+0.667 倍双线性缩小后的糊边）。不是同一种媒介 —— 所以怎么调比例/描边/饱和度都嵌不进去。
+
+## 剪影硬指标（`_m_prof.py` 量 NPC 原生帧，20 等分）
+npc_ahe  prof = 0.77 0.89 0.89 0.89 1.00 1.00 1.00 **0.56 0.66** 0.83 0.89 0.95 0.95 0.95
+               0.66 0.56 0.56 0.56 0.45 0.23
+ → **头宽 → 收腰(0.56) → 裙摆外扩(0.95) → 收腿(0.45) → 脚(0.23)**
+本文件据此定版面：头 60px 宽 / 腰 36 / 袍摆 56 / 腿半宽 5 / 靴 7。
+
+## 输出契约
+`godot/assets/char/player_shenqingya.png`（512×640，4 列×4 行，单帧 128×160）
+`player_shenqingya_run.png`（768×640，6 列×4 行，单帧 128×160）
+行序 down / left / right / up；帧底不烘焙阴影。
+（`verify_player_sheet.gd` 支持的 5 档分辨率里本来就有 512×640，屏幕高恒 160。）
+"""
+import math
+import os
+
+import numpy as np
+from PIL import Image
+
+FW, FH = 128, 160
+COLS, ROWS = 4, 4
+RUN_COLS = 6
+DIRS = ("down", "left", "right", "up")
+
+APP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT_DIR = os.path.join(APP, "godot", "assets", "char")
+
+# ---------------------------------------------------------------- 调色板（限色）
+INK = (14, 11, 18)
+HAIR_HI = (86, 92, 116)
+HAIR = (40, 38, 50)
+HAIR_D = (24, 22, 32)
+SKIN_HI = (250, 226, 198)
+SKIN = (228, 194, 158)
+SKIN_D = (178, 138, 104)
+BLUSH = (226, 158, 142)
+SCARF_HI = (86, 112, 156)
+SCARF = (52, 70, 104)
+SCARF_D = (30, 44, 70)
+ROBE_HI = (240, 244, 250)
+ROBE = (206, 213, 224)
+ROBE_D = (148, 158, 178)
+TRIM = (86, 146, 182)
+BELT = (86, 88, 108)
+BELT_D = (54, 56, 72)
+SILVER = (192, 196, 208)
+SILVER_D = (132, 136, 150)
+PANTS = (54, 62, 84)
+PANTS_D = (36, 42, 60)
+BOOT = (62, 50, 40)
+BOOT_D = (40, 32, 26)
+MOUTH = (156, 84, 78)
+
+# ---------------------------------------------------------------- 版面（帧坐标，整数）
+CX = 64
+HEAD_TOP = 4
+BUN_TOP = 4
+HAIR_Y1 = 44          # 头顶发壳下沿
+CHIN = 72
+NECK0, NECK1 = 70, 80
+SHOULDER_Y = 82
+WAIST_Y = 110
+HEM_Y = 134
+FOOT_Y = 156
+
+HEAD_HW = 31          # 头最宽半宽 → 内容全宽 60（与 NPC 95..102 同量级）
+FACE_HW = 19
+EYE_Y = 52
+LEG_X, LEG_HW = 10, 5
+BOOT_X, BOOT_HW = 10, 6
+WAIST_HW = 21
+HEM_HW = 33
+SH_HW = 29
+SLEEVE_CX = 27
+
+
+def _head_hw(y):
+    """头部轮廓：颅顶圆、颅侧最宽（y 26..40）、下颌收。"""
+    if y < HEAD_TOP or y > CHIN:
+        return 0
+    t = (y - HEAD_TOP) / float(CHIN - HEAD_TOP)
+    if t < 0.30:                                  # 颅顶圆弧
+        u = t / 0.30
+        return int(round(HEAD_HW * math.sqrt(max(0.0, 1.0 - (1.0 - u) ** 2))))
+    if t < 0.62:                                  # 颅侧（保持最宽）
+        return HEAD_HW
+    u = (t - 0.62) / 0.38                          # 下颌收
+    return int(round(HEAD_HW * (1.0 - 0.52 * (u ** 1.7))))
+
+
+class Canvas(object):
+    """整数坐标像素画布：只有「写像素」，没有任何插值。"""
+
+    def __init__(self):
+        self.rgb = np.zeros((FH, FW, 3), np.uint8)
+        self.a = np.zeros((FH, FW), bool)
+
+    def set(self, x, y, c):
+        x = int(x)
+        y = int(y)
+        if 0 <= x < FW and 0 <= y < FH:
+            self.rgb[y, x] = c
+            self.a[y, x] = True
+
+    def span(self, y, x0, x1, c):
+        y = int(y)
+        if not (0 <= y < FH):
+            return
+        x0 = max(0, int(x0))
+        x1 = min(FW - 1, int(x1))
+        if x1 >= x0:
+            self.rgb[y, x0:x1 + 1] = c
+            self.a[y, x0:x1 + 1] = True
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(int(y0), int(y1) + 1):
+            self.span(y, x0, x1, c)
+
+    def vline(self, x, y0, y1, c):
+        x = int(x)
+        if not (0 <= x < FW):
+            return
+        y0 = max(0, int(y0))
+        y1 = min(FH - 1, int(y1))
+        if y1 >= y0:
+            self.rgb[y0:y1 + 1, x] = c
+            self.a[y0:y1 + 1, x] = True
+
+    def ell(self, cx, cy, rx, ry, c):
+        if rx <= 0 or ry <= 0:
+            return
+        for y in range(int(cy - ry), int(cy + ry) + 1):
+            dy = (y - cy) / float(ry)
+            k = 1.0 - dy * dy
+            if k <= 0:
+                continue
+            hw = int(round(rx * math.sqrt(k)))
+            self.span(y, cx - hw, cx + hw, c)
+
+    def bands(self, y, x0, x1, spec):
+        """按**固定像素宽度**分档（不是比例）—— 像素画的硬边界靠整数宽度。
+
+        ⚠ 每一档都必须夹到 x1：否则最后那档的宽度写大了会一路刷到帧右边缘，
+        形成一条横贯画面的色带（v2 的「黑横杠」bug 就是 `[(2,..),(99,..)]` 刷到 x=127）。
+        """
+        y = int(y)
+        if not (0 <= y < FH):
+            return
+        cur = max(0, int(x0))
+        x1 = min(FW - 1, int(x1))
+        if x1 < cur:
+            return
+        for w, c in spec:
+            if w <= 0 or cur > x1:
+                continue
+            end = min(x1, cur + int(w) - 1)
+            self.span(y, cur, end, c)
+            cur = end + 1
+
+    def outline(self, skip_bottom=False):
+        """1px 外扩描边（像素画标准）。脚底不描，避免与地面脱空。"""
+        a = self.a
+        grown = np.zeros_like(a)
+        grown[1:, :] |= a[:-1, :]
+        grown[:-1, :] |= a[1:, :]
+        grown[:, 1:] |= a[:, :-1]
+        grown[:, :-1] |= a[:, 1:]
+        ring = grown & ~a
+        if skip_bottom:
+            ring[FH - 2:, :] = False
+        self.rgb[ring] = INK
+        self.a[ring] = True
+
+    def image(self):
+        return Image.fromarray(np.dstack([self.rgb, (self.a * 255).astype(np.uint8)]), "RGBA")
+
+
+# ---------------------------------------------------------------- 头
+def draw_hair_back(cv, side, back, swing):
+    """马尾 + 后脑发量（画在头之前，被头盖住一部分）。"""
+    if back:
+        for y in range(12, 116):
+            t = (y - 12) / 104.0
+            hw = int(round(HEAD_HW * (1.0 - 0.05 * t)))
+            dx = int(round(swing * 4 * math.sin(t * 3.0)))
+            cv.bands(y, CX + dx - hw, CX + dx + hw,
+                     [(max(2, hw // 3), HAIR_D), (2 * hw // 3, HAIR)])
+        return
+    if side:
+        # 侧面：马尾从后脑往右后垂
+        for i, y in enumerate(range(14, 122)):
+            t = i / 108.0
+            hw = max(2, int(round(11 - 7 * t)))
+            dx = int(round(-16 * t + swing * 5 * math.sin(t * 3.4)))
+            cv.bands(y, CX + 6 + dx - hw, CX + 6 + dx + hw,
+                     [(max(2, hw), HAIR_D), (hw, HAIR)])
+    else:
+        # 正面：马尾在肩后两侧各露一小截
+        for y in range(84, 112):
+            t = (y - 84) / 28.0
+            hw = max(1, int(round(5 - 3 * t)))
+            for sgn in (-1, 1):
+                cv.span(y, CX + sgn * 27 - hw, CX + sgn * 27 + hw, HAIR_D)
+
+
+def draw_head(cv, side, back):
+    """头部。顺序：皮肤底 → 顶部发壳 → 中分刘海 → 短鬓发 → 发髻银箍。
+
+    ★ 铁律（都是 1:1 像素下读 ASCII 字符图踩出来的）：
+    1. **鬓发只有 2~3px 宽，且不能压到脸上**。曾用 4px、从颅顶垂到下巴、且画在脸
+       之后 → 把 39px 的脸削成 19px，整颗头读作「兜帽」。
+    2. **下巴不要画横贯暗线** —— 1:1 下读作胡子。
+    3. 发际线中央高、两侧低；发际线压到眼睛附近也会变头盔。
+    """
+    hairline_c = HEAD_TOP + 20          # 中央发际线（额头露出来）
+    hairline_e = HEAD_TOP + 34          # 两侧发际线（太阳穴）
+
+    # --- 1) 皮肤底：整颗头 ---
+    for y in range(HEAD_TOP, CHIN + 1):
+        hw = _head_hw(y)
+        if hw <= 0:
+            continue
+        cv.bands(y, CX - hw, CX + hw, [(999, SKIN)])
+        cv.set(CX - hw, y, SKIN_D)
+        cv.set(CX + hw - 1, y, SKIN_HI)
+
+    if back:
+        # --- 背视：整颗头是后脑头发，加斜向发丝 ---
+        for y in range(HEAD_TOP, CHIN + 1):
+            hw = _head_hw(y)
+            if hw <= 0:
+                continue
+            cv.bands(y, CX - hw, CX + hw,
+                     [(max(4, hw // 3), HAIR_D), (hw + 6, HAIR), (max(3, hw // 3), HAIR_HI)])
+        for i in range(10):
+            y = HEAD_TOP + 8 + i * 5
+            hw = _head_hw(y)
+            if hw <= 8:
+                continue
+            for k in range(4):
+                xx = CX - hw + 6 + i * 2 + k
+                if abs(xx - CX) < hw - 3:
+                    cv.set(xx, y + k, HAIR_HI)
+        for x in range(CX - 9, CX + 10):
+            cv.set(x, HEAD_TOP + 14, HAIR_D)
+        _draw_bun(cv)
+        return
+
+    # --- 2) 顶部发壳：只到发际线 ---
+    for y in range(HEAD_TOP, hairline_e + 1):
+        hw = _head_hw(y)
+        if hw <= 0:
+            continue
+        for x in range(CX - hw, CX + hw + 1):
+            dx = abs(x - CX) / float(max(1, hw))
+            line = hairline_c + int(round((hairline_e - hairline_c) * (dx ** 1.6)))
+            if y > line:
+                continue
+            if abs(x - CX) <= 1 and y > hairline_c - 6:
+                c = HAIR_D                      # 中分缝
+            elif y < HEAD_TOP + 7:
+                c = HAIR_HI                     # 颅顶高光
+            elif (hw - abs(x - CX)) <= 1:
+                c = HAIR_D                      # 轮廓一侧收暗
+            else:
+                c = HAIR
+            cv.set(x, y, c)
+
+    if side:
+        # --- 侧视：后脑（右半边）整块是头发，脸露左半边 ---
+        for y in range(HEAD_TOP + 4, CHIN + 1):
+            hw = _head_hw(y)
+            if hw <= 2:
+                continue
+            xa = CX + int(round(hw * 0.06))
+            cv.bands(y, xa, CX + hw,
+                     [(max(3, hw // 3), HAIR_D), (hw + 4, HAIR), (max(2, hw // 3), HAIR_HI)])
+        for i in range(6):
+            y = HEAD_TOP + 10 + i * 6
+            hw = _head_hw(y)
+            if hw > 8:
+                cv.set(CX + int(hw * 0.55), y, HAIR_HI)
+                cv.set(CX + int(hw * 0.55) + 1, y + 1, HAIR_HI)
+    else:
+        # --- 中分刘海：两侧各垂一小片，内缘斜（露出额头）---
+        for sgn in (-1, 1):
+            for y in range(hairline_c - 2, hairline_c + 10):
+                hw = _head_hw(y)
+                if hw <= 3:
+                    continue
+                t = (y - (hairline_c - 2)) / 12.0
+                inner = int(round(2 + 9 * t))
+                xa = CX + sgn * max(2, min(hw - 1, inner))
+                xb = CX + sgn * (hw - 1)
+                lo, hi = min(xa, xb), max(xa, xb)
+                cv.span(y, lo, hi, HAIR if t > 0.35 else HAIR_HI)
+
+    # --- 3) 鬓发：只到太阳穴，2~3px，贴头轮廓内侧（不压脸）---
+    for sgn in (-1, 1):
+        for y in range(hairline_c - 2, CHIN - 6):
+            hw = _head_hw(y)
+            if hw <= 4:
+                continue
+            t = (y - (hairline_c - 2)) / float(max(1, CHIN - 6 - (hairline_c - 2)))
+            wdt = max(2, int(round(3 - 1.2 * t)))
+            xe = CX + sgn * (hw - 1)
+            xa = CX + sgn * max(1, hw - wdt)
+            lo, hi = min(xa, xe), max(xa, xe)
+            cv.span(y, lo, hi, HAIR_D if wdt >= 3 else HAIR)
+
+    _draw_bun(cv)
+
+
+def _draw_bun(cv):
+    """小发髻 + 银箍（画在颅顶上方，属于剪影的一部分）。"""
+    bun_rx, bun_ry = 9, 7
+    cv.ell(CX, BUN_TOP + 5, bun_rx, bun_ry, HAIR)
+    cv.ell(CX - 2, BUN_TOP + 3, 3, 2, HAIR_HI)
+    cv.rect(CX - bun_rx, BUN_TOP + 11, CX + bun_rx, BUN_TOP + 12, SILVER)
+    cv.span(BUN_TOP + 11, CX - bun_rx + 1, CX - 2, ROBE_HI)
+    cv.set(CX + 4, BUN_TOP + 12, SILVER_D)
+
+
+def draw_face(cv, side):
+    if side:
+        # 侧视：脸朝左（后脑头发在右半边），眼/眉/鼻/嘴全在左半。
+        draw_eye(cv, CX - 11, EYE_Y)
+        cv.rect(CX - 20, EYE_Y - 1, CX - 17, EYE_Y + 4, SKIN)
+        cv.set(CX - 20, EYE_Y + 4, SKIN_D)
+        cv.set(CX - 19, EYE_Y + 5, SKIN_D)
+        cv.set(CX - 18, EYE_Y + 6, SKIN_D)
+        cv.span(EYE_Y + 12, CX - 16, CX - 9, MOUTH)
+        cv.span(EYE_Y - 10, CX - 18, CX - 4, HAIR_D)
+        cv.span(EYE_Y - 9, CX - 19, CX - 5, HAIR_D)
+        for y in range(EYE_Y - 4, CHIN - 4):
+            cv.set(CX - 3, y, SKIN_D)
+        return
+
+    dx_eye = 12
+    draw_eye(cv, CX - dx_eye, EYE_Y)
+    draw_eye(cv, CX + dx_eye, EYE_Y)
+    # 剑眉：外端挑高 1px
+    for sgn in (-1, 1):
+        for i in range(9):
+            x = CX + sgn * (4 + i)
+            y = EYE_Y - 12 + (1 if i >= 5 else 0)
+            cv.set(x, y, HAIR_D)
+            cv.set(x, y + 1, HAIR_D)
+    # 鼻：一个暗点 + 下方一道短影
+    cv.set(CX, EYE_Y + 6, SKIN_D)
+    cv.set(CX + 1, EYE_Y + 6, SKIN_D)
+    # 嘴
+    cv.span(EYE_Y + 12, CX - 4, CX + 4, MOUTH)
+    cv.set(CX - 5, EYE_Y + 11, MOUTH)
+    cv.set(CX + 5, EYE_Y + 11, MOUTH)
+    # 腮红
+    for sgn in (-1, 1):
+        cv.rect(CX + sgn * 16 - 1, EYE_Y + 5, CX + sgn * 16 + 2, EYE_Y + 7, BLUSH)
+    # 体积：脸颊外缘与下颌转角压一档（不画横贯线，那会像胡子）
+    for y in range(EYE_Y + 2, CHIN - 2):
+        hw = min(FACE_HW + 2, _head_hw(y))
+        if hw <= 5:
+            continue
+        cv.set(CX - hw + 2, y, SKIN_D)
+        cv.set(CX + hw - 2, y, SKIN_D)
+    for sgn in (-1, 1):
+        for k in range(4):
+            cv.set(CX + sgn * (FACE_HW - 1 - k), CHIN - 1 - k, SKIN_D)
+
+
+def draw_eye(cv, cx, cy):
+    """8 宽 × 10 高的眼睛：眼白 + 虹膜 + 瞳孔 + 双高光 + 上眼睑 + 下缘。"""
+    cv.ell(cx, cy, 4, 5, ROBE_HI)
+    cv.ell(cx, cy + 1, 3, 4, TRIM)
+    cv.ell(cx, cy + 1, 2, 3, (30, 32, 54))
+    cv.set(cx - 1, cy - 1, ROBE_HI)
+    cv.set(cx + 1, cy + 2, (206, 226, 246))
+    for x in range(cx - 4, cx + 5):
+        cv.set(x, cy - 5, INK)
+        cv.set(x, cy - 4, INK)
+    cv.set(cx - 4, cy + 4, HAIR_D)
+    cv.set(cx + 4, cy + 4, HAIR_D)
+
+
+# ---------------------------------------------------------------- 身
+def draw_torso(cv, side, back):
+    # 颈
+    for y in range(NECK0, NECK1 + 1):
+        cv.bands(y, CX - 8, CX + 8, [(4, SKIN_D), (8, SKIN), (3, SKIN_HI)])
+
+    # 躯干（白袍，肩宽 50 → 腰宽 36）
+    for y in range(SHOULDER_Y, WAIST_Y):
+        t = (y - SHOULDER_Y) / float(WAIST_Y - SHOULDER_Y)
+        hw = int(round(SH_HW + (WAIST_HW - SH_HW) * (t ** 0.8)))
+        cv.bands(y, CX - hw, CX + hw,
+                 [(max(3, hw // 3), ROBE_D), (hw + 4, ROBE), (max(2, hw // 3), ROBE_HI)])
+
+    # 深蓝围巾：绕颈 + 前垂尾
+    for y in range(SHOULDER_Y - 3, SHOULDER_Y + 9):
+        t = (y - (SHOULDER_Y - 3)) / 12.0
+        hw = int(round(23 - 6 * t))
+        cv.bands(y, CX - hw, CX + hw,
+                 [(max(3, hw // 3), SCARF_D), (hw + 2, SCARF), (max(2, hw // 3), SCARF_HI)])
+    if not back:
+        # V 领露出深蓝内衬
+        for y in range(SHOULDER_Y + 7, WAIST_Y - 6):
+            t = (y - (SHOULDER_Y + 7)) / float(WAIST_Y - (SHOULDER_Y + 7))
+            hw = int(round(8 - 5 * t))
+            if hw >= 1:
+                cv.span(y, CX - hw, CX + hw, SCARF_D)
+        # 交领压边（亮蓝，两侧各一道斜线）
+        for sgn in (-1, 1):
+            for i in range(14):
+                cv.set(CX + sgn * (2 + i), SHOULDER_Y + 9 + i, TRIM)
+    else:
+        # 背视：一整块披肩盖住后颈
+        for y in range(SHOULDER_Y - 2, WAIST_Y - 20):
+            t = (y - (SHOULDER_Y - 2)) / 20.0
+            hw = int(round(20 + 4 * t))
+            cv.bands(y, CX - hw, CX + hw,
+                     [(max(3, hw // 3), SCARF_D), (hw + 2, SCARF), (max(2, hw // 3), SCARF_HI)])
+
+    # 腰带（深）+ 银方扣
+    for y in range(WAIST_Y - 6, WAIST_Y):
+        cv.bands(y, CX - WAIST_HW - 1, CX + WAIST_HW + 1,
+                 [(6, BELT_D), (24, BELT), (8, BELT_D)])
+    cv.rect(CX - 6, WAIST_Y - 6, CX + 6, WAIST_Y - 1, SILVER)
+    cv.rect(CX - 4, WAIST_Y - 5, CX + 4, WAIST_Y - 2, SILVER_D)
+    for x in (-4, 0, 4):
+        cv.set(CX + x, WAIST_Y - 4, ROBE_HI)
+
+    # 灰垂带（腰后两条）
+    for y in range(WAIST_Y, HEM_Y - 10):
+        for dx in (-5, 5):
+            cv.vline(CX + dx, y, y, BELT)
+            cv.vline(CX + dx + 1, y, y, BELT_D)
+
+
+def draw_skirt(cv, side):
+    """A 字袍摆：腰 36 → 摆 56，下缘浅蓝一道。"""
+    for y in range(WAIST_Y, HEM_Y + 1):
+        t = (y - WAIST_Y) / float(HEM_Y - WAIST_Y)
+        hw = int(round(WAIST_HW + (HEM_HW - WAIST_HW) * (t ** 0.75)))
+        cv.bands(y, CX - hw, CX + hw,
+                 [(max(4, hw // 3), ROBE_D), (hw + 6, ROBE), (max(3, hw // 3), ROBE_HI)])
+    # 三道纵向褶（1px 暗 + 1px 亮，硬边）
+    for dx in (-15, 0, 15):
+        for y in range(WAIST_Y + 8, HEM_Y - 1):
+            t = (y - WAIST_Y) / float(HEM_Y - WAIST_Y)
+            hw = int(round(WAIST_HW + (HEM_HW - WAIST_HW) * (t ** 0.75)))
+            if abs(dx) < hw - 4:
+                cv.set(CX + dx, y, ROBE_D)
+                cv.set(CX + dx + 1, y, ROBE_HI)
+    # 下摆浅蓝压边（2px，只在下缘，不贯穿）
+    for y in (HEM_Y - 1, HEM_Y):
+        hw = (HEM_HW - 1) if y == HEM_Y else HEM_HW
+        cv.span(y, CX - hw, CX + hw, TRIM)
+
+
+def draw_legs(cv, side, leg_l, leg_r, lift_l, lift_r):
+    for sgn, lg, lf in ((-1, leg_l, lift_l), (1, leg_r, lift_r)):
+        swing = int(round(lg * 5)) if side else 0
+        lift = int(round(lf * 13))
+        x = CX + sgn * LEG_X + swing
+        top = WAIST_Y + 14
+        bot = FOOT_Y - 9 - lift
+        for y in range(top, bot + 1):
+            cv.bands(y, x - LEG_HW, x + LEG_HW,
+                     [(3, PANTS_D), (LEG_HW * 2 + 1, PANTS)])
+        # 靴
+        bx = CX + sgn * BOOT_X + swing
+        btop = bot - 5
+        for y in range(btop, FOOT_Y + 1 - lift):
+            t = (y - btop) / 6.0
+            hw = int(round(BOOT_HW - 1 + t * 1.6))
+            cv.bands(y, bx - hw, bx + hw, [(3, BOOT_D), (hw * 2, BOOT)])
+        cv.span(FOOT_Y - lift, bx - BOOT_HW - 1, bx + BOOT_HW + 1, BOOT)
+
+
+def draw_sleeves(cv, side, arm_l, arm_r, back):
+    """沿身体两侧下垂的圆润宽袖：上臂深蓝、袖口白，内缘一道暗缝。"""
+    for sgn, sw in ((-1, arm_l), (1, arm_r)):
+        cx = CX + sgn * SLEEVE_CX + (int(round(sw * 4)) if side else 0)
+        top = SHOULDER_Y + 1
+        bot = WAIST_Y + 12
+        for y in range(top, bot + 1):
+            t = (y - top) / float(bot - top)
+            # ★ 肩头收 2px、袖口再收 1px：等宽圆柱在 1:1 下读作方块
+            cap = 2 if t < 0.10 else 0
+            r = int(round(11 - 3.4 * t)) - cap
+            lower = y > bot - 8
+            lo, mid, hi = (ROBE_D, ROBE, ROBE_HI) if lower else (SCARF_D, SCARF, SCARF_HI)
+            cv.bands(y, cx - r, cx + r,
+                     [(max(2, r - 2), lo), (max(2, 2 * r - 4), mid), (max(2, r // 2 + 1), hi)])
+        # 袖口亮蓝压边
+        cv.span(bot - 7, cx - 7, cx + 7, TRIM)
+        # 内缘暗缝：把袖子从袍侧切成独立手臂
+        inner_x = CX + sgn * (SLEEVE_CX - 9)
+        for y in range(top + 4, bot - 9):
+            cv.set(inner_x, y, SCARF_D if y < bot - 9 else ROBE_D)
+        # 手（袖口下露 4px）
+        cv.ell(cx, bot + 4, 3, 3, SKIN)
+        cv.set(cx - 1, bot + 3, SKIN_HI)
+        cv.set(cx + 2, bot + 5, SKIN_D)
+
+
+# ---------------------------------------------------------------- 组装
+def draw_char(direction, frame, anim="walk"):
+    tbl = _WALK if anim == "walk" else _RUN
+    leg_l, leg_r, lift_l, lift_r, bob, arm_l, arm_r = tbl[frame % len(tbl)]
+    side = direction in ("left", "right")
+    back = direction == "up"
+
+    cv = Canvas()
+    draw_hair_back(cv, side, back, arm_r)
+    draw_legs(cv, side, leg_l, leg_r, lift_l, lift_r)
+    draw_skirt(cv, side)
+    draw_torso(cv, side, back)
+    draw_sleeves(cv, side, arm_l, arm_r, back)
+    draw_head(cv, side, back)
+    if not back:
+        draw_face(cv, side)
+    cv.outline(skip_bottom=True)
+
+    img = cv.image()
+    if direction == "right":
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    b = int(round(bob))
+    if b:
+        arr = np.asarray(img).copy()
+        out = np.zeros_like(arr)
+        if b > 0:
+            out[b:, :] = arr[:-b, :]
+        else:
+            out[:b, :] = arr[-b:, :]
+        img = Image.fromarray(out, "RGBA")
+    return img
+
+
+# (leg_l, leg_r, lift_l, lift_r, bob, arm_l, arm_r)
+_WALK = [
+    (0.9, -0.9, 0.0, 0.55, 0, -0.8, 0.8),
+    (0.2, -0.2, 0.0, 0.00, 1, -0.2, 0.2),
+    (-0.9, 0.9, 0.55, 0.0, 0, 0.8, -0.8),
+    (-0.2, 0.2, 0.00, 0.0, 1, 0.2, -0.2),
+]
+_RUN = [
+    (1.0, -1.0, 0.0, 1.0, -1, -1.0, 1.0),
+    (0.4, -0.4, 0.2, 1.3, 1, -0.5, 0.5),
+    (-0.3, 0.3, 0.7, 0.7, 2, 0.2, -0.2),
+    (-1.0, 1.0, 1.0, 0.0, -1, 1.0, -1.0),
+    (-0.4, 0.4, 1.3, 0.2, 1, 0.5, -0.5),
+    (0.3, -0.3, 0.7, 0.7, 2, -0.2, 0.2),
+]
+
+
+def build_sheet():
+    sh = Image.new("RGBA", (FW * COLS, FH * ROWS), (0, 0, 0, 0))
+    for r, d in enumerate(DIRS):
+        for c in range(COLS):
+            sh.alpha_composite(draw_char(d, c, "walk"), (c * FW, r * FH))
+    return sh
+
+
+def build_run_sheet():
+    sh = Image.new("RGBA", (FW * RUN_COLS, FH * ROWS), (0, 0, 0, 0))
+    for r, d in enumerate(DIRS):
+        for c in range(RUN_COLS):
+            sh.alpha_composite(draw_char(d, c, "run"), (c * FW, r * FH))
+    return sh
+
+
+def preview():
+    tiles = [(d, draw_char(d, 0, "walk")) for d in DIRS]
+    npc_dir = os.path.join(APP, "godot", "assets", "char")
+    for n in ("npc_ahe", "npc_laotie", "npc_sunsao"):
+        p = os.path.join(npc_dir, n + ".png")
+        if os.path.exists(p):
+            tiles.append((n, Image.open(p).convert("RGBA").crop((0, 0, 128, 160))))
+    Z, pad = 4, 10
+    cw, chh = FW * Z, FH * Z
+    canvas = Image.new("RGB", (len(tiles) * (cw + pad) + pad, chh + pad * 2), (96, 104, 118))
+    for i, (label, im) in enumerate(tiles):
+        big = im.resize((cw, chh), Image.NEAREST)
+        bg = Image.new("RGBA", big.size, (128, 136, 150, 255))
+        bg.alpha_composite(big)
+        canvas.paste(bg.convert("RGB"), (pad + i * (cw + pad), pad))
+    p1 = os.path.join(APP, "_pixel_vs_npc.png")
+    canvas.save(p1)
+    print("saved", p1, canvas.size)
+
+    rows = []
+    for anim in ("walk", "run"):
+        n = COLS if anim == "walk" else RUN_COLS
+        strip = Image.new("RGBA", (FW * n, FH), (0, 0, 0, 0))
+        for c in range(n):
+            strip.alpha_composite(draw_char("down", c, anim), (c * FW, 0))
+        rows.append(strip)
+    Z2 = 3
+    W = max(r.width for r in rows) * Z2 + 2 * pad
+    H = sum(r.height for r in rows) * Z2 + pad * (len(rows) + 1)
+    canvas2 = Image.new("RGB", (W, H), (96, 104, 118))
+    y = pad
+    for r in rows:
+        big = r.resize((r.width * Z2, r.height * Z2), Image.NEAREST)
+        bg = Image.new("RGBA", big.size, (128, 136, 150, 255))
+        bg.alpha_composite(big)
+        canvas2.paste(bg.convert("RGB"), (pad, y))
+        y += big.height + pad
+    p2 = os.path.join(APP, "_pixel_cycle.png")
+    canvas2.save(p2)
+    print("saved", p2, canvas2.size)
+
+
+def main(argv):
+    if "--preview" in argv:
+        preview()
+        return
+    os.makedirs(OUT_DIR, exist_ok=True)
+    s = build_sheet()
+    s.save(os.path.join(OUT_DIR, "player_shenqingya.png"))
+    print("saved player_shenqingya.png", s.size)
+    r = build_run_sheet()
+    r.save(os.path.join(OUT_DIR, "player_shenqingya_run.png"))
+    print("saved player_shenqingya_run.png", r.size)
+    print("down frame bbox=", draw_char("down", 0, "walk").getbbox())
+
+
+if __name__ == "__main__":
+    import sys
+    main(sys.argv[1:])

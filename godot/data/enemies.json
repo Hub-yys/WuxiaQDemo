@@ -1,0 +1,249 @@
+[
+  {
+    "id": "yegou",
+    "name": "野狗",
+    "level": 1,
+    "hp": 38,
+    "mp": 0,
+    "atk": 9,
+    "def": 3,
+    "spd": 95,
+    "element": "gang",
+    "exp": 12,
+    "silver": 3,
+    "skills": [
+      "sixiang"
+    ],
+    "drops": [
+      {
+        "item": "jine_yao",
+        "chance": 0.4,
+        "count": 1
+      },
+      {
+        "item": "goupi",
+        "chance": 0.5,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_yegou.png",
+    "portrait": "res://assets/portrait/enemy_yegou.png"
+  },
+  {
+    "id": "yebianfu",
+    "name": "野蝙蝠",
+    "level": 1,
+    "hp": 35,
+    "mp": 0,
+    "atk": 11,
+    "def": 2,
+    "spd": 125,
+    "element": "xun",
+    "exp": 14,
+    "silver": 2,
+    "skills": [
+      "bianfu_si"
+    ],
+    "drops": [
+      {
+        "item": "jine_yao",
+        "chance": 0.3,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_yebianfu.png",
+    "portrait": "res://assets/portrait/enemy_yebianfu.png"
+  },
+  {
+    "id": "shanzei_zhencha",
+    "name": "山贼斥候",
+    "level": 2,
+    "hp": 75,
+    "mp": 10,
+    "atk": 14,
+    "def": 6,
+    "spd": 105,
+    "element": "xun",
+    "exp": 26,
+    "silver": 12,
+    "skills": [
+      "shanzei_kan"
+    ],
+    "drops": [
+      {
+        "item": "jine_yao",
+        "chance": 0.35,
+        "count": 1
+      },
+      {
+        "item": "tiekuangshi",
+        "chance": 0.5,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_shanzei_zhencha.png",
+    "portrait": "res://assets/portrait/enemy_shanzei_zhencha.png"
+  },
+  {
+    "id": "shanzei_louluo",
+    "name": "山贼喽啰",
+    "level": 2,
+    "hp": 45,
+    "mp": 10,
+    "atk": 10,
+    "def": 7,
+    "spd": 100,
+    "element": "gang",
+    "exp": 32,
+    "silver": 15,
+    "skills": [
+      "shanzei_kan"
+    ],
+    "drops": [
+      {
+        "item": "jine_yao",
+        "chance": 0.4,
+        "count": 1
+      },
+      {
+        "item": "huichun_dan",
+        "chance": 0.15,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_shanzei_louluo.png",
+    "portrait": "res://assets/portrait/enemy_shanzei_louluo.png"
+  },
+  {
+    "id": "yezhu",
+    "name": "野猪",
+    "level": 2,
+    "hp": 110,
+    "mp": 0,
+    "atk": 17,
+    "def": 9,
+    "spd": 88,
+    "element": "gang",
+    "exp": 30,
+    "silver": 6,
+    "skills": [
+      "yezhu_chong"
+    ],
+    "drops": [
+      {
+        "item": "yezhu_rou",
+        "chance": 0.7,
+        "count": 1
+      },
+      {
+        "item": "jine_yao",
+        "chance": 0.25,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_yezhu.png",
+    "portrait": "res://assets/portrait/enemy_yezhu.png"
+  },
+  {
+    "id": "duzhu",
+    "name": "毒蛛",
+    "level": 2,
+    "hp": 65,
+    "mp": 20,
+    "atk": 15,
+    "def": 5,
+    "spd": 115,
+    "element": "rou",
+    "exp": 28,
+    "silver": 10,
+    "skills": [
+      "duye_pen",
+      "duzhang"
+    ],
+    "drops": [
+      {
+        "item": "zhujing",
+        "chance": 0.45,
+        "count": 1
+      },
+      {
+        "item": "neili_wan",
+        "chance": 0.2,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_duzhu.png",
+    "portrait": "res://assets/portrait/enemy_duzhu.png"
+  },
+  {
+    "id": "shanlang",
+    "name": "山狼",
+    "level": 3,
+    "hp": 85,
+    "mp": 10,
+    "atk": 15,
+    "def": 6,
+    "spd": 118,
+    "element": "xun",
+    "exp": 34,
+    "silver": 11,
+    "skills": [
+      "sixiang"
+    ],
+    "drops": [
+      {
+        "item": "goupi",
+        "chance": 0.5,
+        "count": 1
+      },
+      {
+        "item": "jine_yao",
+        "chance": 0.3,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_shanlang.png",
+    "portrait": "res://assets/portrait/enemy_shanlang.png"
+  },
+  {
+    "id": "shanzei_toumu",
+    "name": "山贼头目·独眼豹",
+    "level": 5,
+    "hp": 125,
+    "mp": 40,
+    "atk": 20,
+    "def": 10,
+    "spd": 105,
+    "element": "gang",
+    "exp": 150,
+    "silver": 120,
+    "skills": [
+      "kuanglong_zhan",
+      "yao_ji"
+    ],
+    "drops": [
+      {
+        "item": "huichun_dan",
+        "chance": 1.0,
+        "count": 2
+      },
+      {
+        "item": "jine_yao",
+        "chance": 1.0,
+        "count": 2
+      },
+      {
+        "item": "neili_wan",
+        "chance": 0.6,
+        "count": 1
+      },
+      {
+        "item": "zhujing",
+        "chance": 0.5,
+        "count": 1
+      }
+    ],
+    "sprite": "res://assets/char/enemy_shanzei_toumu.png",
+    "portrait": "res://assets/portrait/enemy_shanzei_toumu.png"
+  }
+]

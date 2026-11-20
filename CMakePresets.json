@@ -1,0 +1,38 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "clion-mingw",
+      "displayName": "CLion MinGW (editor)",
+      "description": "用 CLion 自带的 MinGW GCC + Ninja 构建 GDExtension。产物输出到 godot/bin/。",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/editor",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_MAKE_PROGRAM": "D:/CLion 2026.2.3/bin/ninja/win/x64/ninja.exe",
+        "CMAKE_C_COMPILER": "D:/CLion 2026.2.3/bin/mingw/bin/gcc.exe",
+        "CMAKE_CXX_COMPILER": "D:/CLion 2026.2.3/bin/mingw/bin/g++.exe",
+        "GODOTCPP_TARGET": "editor",
+        "GODOTCPP_API_VERSION": "4.7",
+        "GODOTCPP_USE_STATIC_CPP": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      },
+      "environment": {
+        "PATH": "D:/CLion 2026.2.3/bin/mingw/bin;$penv{PATH}"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "clion-build",
+      "displayName": "Build GDExtension",
+      "configurePreset": "clion-mingw",
+      "jobs": 16
+    }
+  ]
+}

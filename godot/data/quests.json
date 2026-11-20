@@ -1,0 +1,84 @@
+[
+  {
+    "id": "main_1",
+    "name": "村中异事",
+    "type": "main",
+    "desc": "柳伯说，入秋以来村外山道便不太平。先是货郎没了音讯，后来连下地的农人都被抢了去。他托你去村后树林看看——若真是山贼，梧桐村这把老骨头可挡不住。",
+    "objectives": [
+      { "kind": "talk", "target": "liubo", "count": 1, "desc": "与村长柳伯交谈" },
+      { "kind": "kill", "target": "shanzei_zhencha", "count": 2, "desc": "击退山道上的山贼斥候" }
+    ],
+    "rewards": {
+      "silver": 80,
+      "exp": 60,
+      "items": [
+        { "id": "jine_yao", "count": 2 }
+      ]
+    }
+  },
+  {
+    "id": "side_chicken",
+    "name": "走失的芦花鸡",
+    "type": "side",
+    "desc": "孙嫂拍着围裙直叹气：三只芦花鸡趁夜翻出了篱笆，一去不回。那鸡崽子认家，多半是被林子里的野狗惊散了。",
+    "objectives": [
+      { "kind": "kill", "target": "yegou", "count": 2, "desc": "驱散林子里的野狗" },
+      { "kind": "collect", "target": "luhuaji", "count": 3, "desc": "找回走失的芦花鸡" }
+    ],
+    "rewards": {
+      "silver": 40,
+      "exp": 30,
+      "items": [
+        { "id": "jine_yao", "count": 1 }
+      ]
+    }
+  },
+  {
+    "id": "side_herb",
+    "name": "药庐的委托",
+    "type": "side",
+    "desc": "药婆的瓦罐空了。她说村后林子里背阴处的止血草最好，叶背带霜，掐断会有暗红汁水。采三株回来，她给药不收费。",
+    "objectives": [
+      { "kind": "collect", "target": "zhixuecao", "count": 3, "desc": "采集止血草" }
+    ],
+    "rewards": {
+      "silver": 30,
+      "exp": 20,
+      "items": [
+        { "id": "huichun_dan", "count": 1 }
+      ]
+    }
+  },
+  {
+    "id": "side_ore",
+    "name": "铁匠的矿石",
+    "type": "side",
+    "desc": "老铁的铁砧裂了道缝，正缺两炉好矿。他说林子里那些山贼斥候背着麻袋，里面装的十有八九就是梧桐岭的黑铁。",
+    "objectives": [
+      { "kind": "collect", "target": "tiekuangshi", "count": 2, "desc": "取回梧桐岭黑铁矿" }
+    ],
+    "rewards": {
+      "silver": 50,
+      "exp": 25,
+      "items": [
+        { "id": "huichun_dan", "count": 1 }
+      ]
+    }
+  },
+  {
+    "id": "main_2",
+    "name": "夜袭·梧桐村",
+    "type": "main",
+    "desc": "锣声从村口一直敲到祠堂。火把从山道上连成一条赤蛇——独眼豹来了。柳伯把祠堂的钥匙塞在你手里，说梧桐村这一夜，托付给一个外乡人了。",
+    "objectives": [
+      { "kind": "flag", "target": "boss_defeated", "desc": "击退山贼头目·独眼豹" }
+    ],
+    "rewards": {
+      "silver": 200,
+      "exp": 300,
+      "items": [
+        { "id": "wutong_jianpu", "count": 1 }
+      ]
+    }
+  }
+]

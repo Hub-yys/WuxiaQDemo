@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cplayer_hd_01"]
+
+[ext_resource type="Script" path="res://scripts/world/player_hd_test.gd" id="1_phd"]
+
+[node name="PlayerHDTest" type="Node2D"]
+script = ExtResource("1_phd")

@@ -1,0 +1,123 @@
+[
+	{
+		"id": "jine_yao",
+		"name": "金疮药",
+		"desc": "粗制的伤药，草药味冲鼻，可回复 30 点气血。",
+		"type": "consume",
+		"price": 20,
+		"heal_hp": 30,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_jine_yao.png"
+	},
+	{
+		"id": "huichun_dan",
+		"name": "回春丹",
+		"desc": "药庐秘炼的丹丸，入口即化，可回复 80 点气血。",
+		"type": "consume",
+		"price": 60,
+		"heal_hp": 80,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_huichun_dan.png"
+	},
+	{
+		"id": "neili_wan",
+		"name": "内力丸",
+		"desc": "行功走气时含上一颗，可回复 20 点内力。",
+		"type": "consume",
+		"price": 40,
+		"heal_hp": 0,
+		"heal_mp": 20,
+		"icon": "res://assets/ui/item_neili_wan.png"
+	},
+	{
+		"id": "zhixuecao",
+		"name": "止血草",
+		"desc": "村后树林常见的草药，揉碎敷上便能止血。药婆要三株。",
+		"type": "material",
+		"price": 8,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_zhixuecao.png"
+	},
+	{
+		"id": "tiekuangshi",
+		"name": "铁矿石",
+		"desc": "沉甸甸一块，隐有锈红纹路。老铁说这个能打刀。",
+		"type": "material",
+		"price": 15,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_tiekuangshi.png"
+	},
+	{
+		"id": "luhuaji",
+		"name": "芦花鸡",
+		"desc": "羽毛带芦花点子，吓得直哆嗦。阿禾认得，这是村里丢的鸡。",
+		"type": "quest",
+		"price": 0,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_luhuaji.png"
+	},
+	{
+		"id": "wutong_jianpu",
+		"name": "梧桐剑谱",
+		"desc": "纸页泛黄，封皮上画着一叶梧桐。柳伯说，这是先人留下的剑法。",
+		"type": "quest",
+		"price": 0,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_wutong_jianpu.png"
+	},
+	{
+		"id": "duanshui_jian",
+		"name": "断水剑",
+		"desc": "剑身有断口，无锋无刃，却比寻常刀剑还要沉手。",
+		"type": "weapon",
+		"price": 100,
+		"atk": 8,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_duanshui_jian.png"
+	},
+	{
+		"id": "goupi",
+		"name": "狗皮",
+		"desc": "几张晒得半干的野狗皮，腥气未散，倒也能换几个铜板。",
+		"type": "material",
+		"price": 5,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_goupi.png"
+	},
+	{
+		"id": "shanji",
+		"name": "山鸡",
+		"desc": "翎羽斑斓的山鸡。客栈小二收这个，说是炖汤鲜得很。",
+		"type": "material",
+		"price": 6,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_shanji.png"
+	},
+	{
+		"id": "yezhu_rou",
+		"name": "野猪肉",
+		"desc": "肥厚的一块野猪肉，血还没干。村中猎户最爱收去腌腊。",
+		"type": "material",
+		"price": 9,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_yezhu_rou.png"
+	},
+	{
+		"id": "zhujing",
+		"name": "蛛晶",
+		"desc": "毒蛛腹中凝结的碧色晶石，触手微凉，可入药，也可炼器。",
+		"type": "material",
+		"price": 18,
+		"heal_hp": 0,
+		"heal_mp": 0,
+		"icon": "res://assets/ui/item_zhujing.png"
+	}
+]

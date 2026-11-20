@@ -1,0 +1,708 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+《沧海行》场景装饰物 v2 —— 参照《逸剑风云决》截图重做
+
+从参考截图提取的要点：
+  · 地面：青石板不规则拼接 + 缝隙长草 + 大量碎石落叶
+  · 树：分层树冠（4~6 团，明暗分明）+ 树干分叉 + 地面落叶
+  · 建筑：灰瓦屋顶 + 起翘檐角 + 木格窗 + 红灯笼 + 红布幌子
+  · 草丛：3~5 根一簇，有高有低，颜色深浅不一
+  · 花：小黄/小白花点，成片点缀
+  · 石头：不规则多边形，带明暗面
+
+输出到 godot/assets/deco/，尺寸按游戏内实际显示设计（不缺放大）。
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+OUT = ROOT / "godot" / "assets" / "deco"
+
+SS = 4  # 超采样
+
+# ---------------- 调色板（集中定义，禁止散落魔法值）----------------
+PAL = {
+    # 地面
+    "stone_a": (168, 168, 158),
+    "stone_b": (150, 152, 142),
+    "stone_c": (184, 184, 172),
+    "stone_gap": (108, 110, 100),
+    "dirt_a": (162, 132, 92),
+    "dirt_b": (142, 114, 78),
+    # 草
+    "grass_d": (58, 92, 44),
+    "grass_m": (86, 128, 58),
+    "grass_l": (128, 168, 82),
+    "grass_hi": (170, 200, 110),
+    # 树
+    "leaf_d": (38, 74, 40),
+    "leaf_m": (62, 108, 50),
+    "leaf_l": (96, 146, 66),
+    "leaf_hi": (140, 180, 92),
+    "trunk": (78, 58, 40),
+    "trunk_l": (110, 84, 58),
+    # 建筑
+    "roof_d": (74, 80, 88),
+    "roof_m": (98, 106, 114),
+    "roof_l": (134, 142, 150),
+    "wall": (222, 218, 206),
+    "wall_d": (196, 192, 178),
+    "wood_d": (86, 62, 42),
+    "wood_m": (122, 92, 62),
+    "wood_l": (162, 128, 88),
+    "red": (186, 56, 48),
+    "red_d": (146, 38, 34),
+    "gold": (222, 178, 88),
+    # 杂项
+    "rock_d": (110, 108, 102),
+    "rock_m": (148, 146, 138),
+    "rock_l": (182, 180, 172),
+    "flower_y": (240, 218, 96),
+    "flower_w": (246, 242, 228),
+    "flower_p": (228, 150, 190),
+    "ink": (28, 26, 24),
+}
+
+
+def C(name_or_rgb, a=255):
+    c = PAL[name_or_rgb] if isinstance(name_or_rgb, str) else name_or_rgb
+    return (c[0], c[1], c[2], a)
+
+
+def shade(rgb, k):
+    """k>0 变亮, k<0 变暗"""
+    if k >= 0:
+        return tuple(min(255, int(v + (255 - v) * k)) for v in rgb[:3])
+    return tuple(max(0, int(v * (1.0 + k))) for v in rgb[:3])
+
+
+def new_canvas(w, h):
+    return Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+
+
+def finish(img, w, h, path):
+    out = img.resize((w, h), Image.LANCZOS)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
+    return out
+
+
+def blob_pts(cx, cy, r, rng, lobes=9, wobble=0.22):
+    pts = []
+    for i in range(lobes):
+        a = math.tau * i / lobes
+        rr = r * (1.0 + rng.uniform(-wobble, wobble))
+        pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr))
+    return pts
+
+
+# ===========================================================================
+#  草丛 / 花
+# ===========================================================================
+def gen_grass_tuft(name, blades=9, h_range=(34, 68), w=112, h=88):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    base_y = h * SS * 0.96
+
+    for i in range(blades):
+        bx = w * SS * (0.14 + 0.72 * rng.random())
+        bh = rng.uniform(h_range[0], h_range[1]) * SS
+        lean = rng.uniform(-0.36, 0.36)
+        # 颜色：底部深、顶部亮
+        col = rng.choice([PAL["grass_m"], PAL["grass_l"], PAL["grass_hi"]])
+        width = max(2, int(rng.uniform(2.2, 4.0) * SS))
+        # 用两段折线画叶
+        mx = bx + lean * bh * 0.55
+        my = base_y - bh * 0.55
+        tx = bx + lean * bh
+        ty = base_y - bh
+        d.line([(bx, base_y), (mx, my)], fill=C(shade(col, -0.25)), width=width)
+        d.line([(mx, my), (tx, ty)], fill=C(col), width=max(2, width - 1))
+
+    finish(img, w, h, OUT / name)
+
+
+def gen_flower_patch(name, w=128, h=84, colors=("flower_y",), n=(6, 13)):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    base_y = h * SS * 0.96
+
+    # 底下垫一簇草叶
+    for i in range(5):
+        bx = w * SS * (0.2 + 0.6 * rng.random())
+        bh = rng.uniform(14, 26) * SS
+        d.line([(bx, base_y), (bx + rng.uniform(-6, 6) * SS * 0.1, base_y - bh)],
+               fill=C(PAL["grass_m"]), width=max(2, int(2.4 * SS)))
+
+    # 花
+    cnt = rng.randint(*n)
+    for i in range(cnt):
+        fx = w * SS * (0.10 + 0.80 * rng.random())
+        fy = base_y - rng.uniform(14, 44) * SS
+        col = PAL[rng.choice(colors)]
+        r = rng.uniform(3.2, 5.4) * SS
+        # 花瓣 5 片
+        for k in range(5):
+            a = math.tau * k / 5 + rng.uniform(-0.2, 0.2)
+            px = fx + math.cos(a) * r * 0.75
+            py = fy + math.sin(a) * r * 0.75
+            d.ellipse([px - r * 0.62, py - r * 0.62, px + r * 0.62, py + r * 0.62],
+                      fill=C(col))
+        # 花心
+        d.ellipse([fx - r * 0.38, fy - r * 0.38, fx + r * 0.38, fy + r * 0.38],
+                  fill=C(shade(col, -0.42)))
+
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+#  石头 / 碎石
+# ===========================================================================
+def gen_rock(name, w=128, h=104, big=True):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    cx = w * SS * 0.5
+    cy = h * SS * 0.62
+    rx = w * SS * (0.40 if big else 0.26)
+    ry = h * SS * (0.30 if big else 0.20)
+
+    # 主体
+    pts = blob_pts(cx, cy, rx, rng, lobes=8, wobble=0.20)
+    pts = [(x, cy + (y - cy) * (ry / rx)) for (x, y) in pts]
+    d.polygon(pts, fill=C(PAL["rock_m"]))
+    # 高光（上半）
+    hi = [(cx + (x - cx) * 0.78, cy - ry * 0.30 + (y - cy) * 0.55) for (x, y) in pts]
+    d.polygon(hi, fill=C(PAL["rock_l"]))
+    # 暗部（下半）
+    lo = [(cx + (x - cx) * 0.92, cy + ry * 0.34 + (y - cy) * 0.60) for (x, y) in pts]
+    d.polygon(lo, fill=C(PAL["rock_d"]))
+    # 描边
+    d.line(pts + [pts[0]], fill=C(PAL["ink"]), width=max(2, int(2.6 * SS)), joint="curve")
+    # 青苔点
+    for i in range(rng.randint(3, 8)):
+        mx = cx + rng.uniform(-rx * 0.7, rx * 0.7)
+        my = cy - rng.uniform(0, ry * 0.6)
+        mr = rng.uniform(3, 8) * SS * 0.5
+        d.ellipse([mx - mr, my - mr * 0.7, mx + mr, my + mr * 0.7],
+                  fill=C(PAL["leaf_m"], 180))
+
+    finish(img, w, h, OUT / name)
+
+
+def gen_pebbles(name, w=128, h=56):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    for i in range(rng.randint(7, 14)):
+        px = rng.uniform(8, w - 8) * SS
+        py = rng.uniform(10, h - 8) * SS
+        r = rng.uniform(3, 7) * SS
+        col = rng.choice([PAL["rock_m"], PAL["rock_l"], PAL["rock_d"]])
+        d.ellipse([px - r, py - r * 0.68, px + r, py + r * 0.68], fill=C(col))
+        d.ellipse([px - r * 0.6, py - r * 0.6, px + r * 0.2, py - r * 0.1],
+                  fill=C(shade(col, 0.28)))
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+#  树（分层树冠）
+# ===========================================================================
+def gen_tree(name, w=224, h=320, leaf=("leaf_d", "leaf_m", "leaf_l", "leaf_hi"),
+             trunk_col="trunk", blossom=False):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+
+    cx = w * SS * 0.5
+    ground = h * SS * 0.97
+    trunk_top = h * SS * 0.46
+
+    # --- 地面阴影 ---
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh, "RGBA").ellipse(
+        [cx - w * SS * 0.20, ground - h * SS * 0.035,
+         cx + w * SS * 0.20, ground + h * SS * 0.012],
+        fill=(0, 0, 0, 62))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(w * SS * 0.015)))
+
+    # --- 树干（带分叉）---
+    tw = w * SS * 0.052
+    d.polygon([(cx - tw, ground), (cx + tw, ground),
+               (cx + tw * 0.68, trunk_top), (cx - tw * 0.68, trunk_top)],
+              fill=C(PAL[trunk_col]))
+    # 树干高光
+    d.polygon([(cx - tw * 0.8, ground), (cx - tw * 0.15, ground),
+               (cx - tw * 0.1, trunk_top), (cx - tw * 0.6, trunk_top)],
+              fill=C(PAL["trunk_l"], 210))
+    # 分叉
+    for sx in (-1, 1):
+        bx = cx + sx * tw * 0.6
+        by = trunk_top + h * SS * 0.06
+        ex = cx + sx * w * SS * 0.20
+        ey = trunk_top - h * SS * 0.02
+        d.line([(bx, by), (ex, ey)], fill=C(PAL[trunk_col]),
+               width=max(3, int(tw * 0.85)))
+
+    # --- 树冠：多层团块，从深到浅 ---
+    crown_cy = h * SS * 0.30
+    layers = [
+        (PAL[leaf[0]], 1.00, 0.00),   # 最底层（最暗、最大）
+        (PAL[leaf[1]], 0.86, -0.02),
+        (PAL[leaf[2]], 0.68, -0.05),
+        (PAL[leaf[3]], 0.42, -0.09),  # 高光层
+    ]
+    if blossom:
+        layers = [
+            (PAL["leaf_d"], 1.00, 0.00),
+            ((214, 130, 172), 0.84, -0.02),
+            ((238, 168, 198), 0.62, -0.05),
+            ((248, 208, 224), 0.38, -0.09),
+        ]
+
+    for li, (col, scale, dy) in enumerate(layers):
+        # 每一层由若干团组成
+        n_blobs = 6 - li
+        for b in range(n_blobs):
+            ang = math.tau * b / n_blobs + rng.uniform(-0.4, 0.4)
+            dist = w * SS * 0.26 * scale * rng.uniform(0.55, 1.0)
+            bx = cx + math.cos(ang) * dist
+            by = crown_cy + dy * h * SS + math.sin(ang) * dist * 0.62
+            r = w * SS * 0.200 * scale * rng.uniform(0.85, 1.18)
+            pts = blob_pts(bx, by, r, rng, lobes=9, wobble=0.20)
+            pts = [(x, by + (y - by) * 0.86) for (x, y) in pts]
+            d.polygon(pts, fill=C(col))
+
+    # --- 地面落叶 ---
+    for i in range(rng.randint(6, 14)):
+        lx = cx + rng.uniform(-w * SS * 0.30, w * SS * 0.30)
+        ly = ground - rng.uniform(0, h * SS * 0.05)
+        lr = rng.uniform(2.0, 4.0) * SS
+        col = rng.choice([PAL[leaf[1]], PAL[leaf[2]], (200, 170, 80)])
+        d.ellipse([lx - lr, ly - lr * 0.5, lx + lr, ly + lr * 0.5], fill=C(col, 220))
+
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+#  建筑：中式民居（灰瓦 + 白墙 + 木格窗 + 灯笼）
+# ===========================================================================
+def gen_house(name, w=384, h=320, roof_col="roof_m", wall_col="wall",
+              with_lantern=True, with_sign=None, floors=1):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+
+    W, H = w * SS, h * SS
+    # 建筑主体区域
+    body_w = W * 0.86
+    body_h = H * 0.58
+    bx0 = (W - body_w) * 0.5
+    by1 = H * 0.97
+    by0 = by1 - body_h
+
+    # --- 地面阴影 ---
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh, "RGBA").ellipse(
+        [bx0 - W * 0.03, by1 - H * 0.03, bx0 + body_w + W * 0.03, by1 + H * 0.02],
+        fill=(0, 0, 0, 58))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(W * 0.012)))
+
+    # --- 墙体（白墙 + 石基）---
+    stone_h = body_h * 0.16
+    # 石基
+    d.rectangle([bx0, by1 - stone_h, bx0 + body_w, by1],
+                fill=C(shade(PAL[wall_col], -0.30)))
+    # 石基砖缝
+    for i in range(6):
+        sx = bx0 + body_w * i / 6.0
+        d.line([(sx, by1 - stone_h), (sx, by1)], fill=C(PAL["ink"], 70),
+               width=max(1, int(1.2 * SS)))
+    # 主体墙
+    d.rectangle([bx0, by0, bx0 + body_w, by1 - stone_h], fill=C(PAL[wall_col]))
+    # 墙面渐变（下暗）
+    for i in range(6):
+        yy = by0 + (by1 - stone_h - by0) * i / 6.0
+        d.rectangle([bx0, yy, bx0 + body_w, yy + (by1 - stone_h - by0) / 6.0],
+                    fill=C(shade(PAL[wall_col], -0.05 * (i / 5.0)), 60))
+
+    # --- 木格窗 ---
+    win_w = body_w * 0.17
+    win_h = body_h * 0.22
+    n_win = 2 if body_w > W * 0.7 else 1
+    win_y = by0 + body_h * 0.22
+    for i in range(n_win):
+        wx = bx0 + body_w * (0.20 + 0.60 * i / max(1, n_win - 1)) - win_w * 0.5
+        # 窗框
+        d.rectangle([wx - 4 * SS, win_y - 4 * SS, wx + win_w + 4 * SS, win_y + win_h + 4 * SS],
+                    fill=C(PAL["wood_d"]))
+        # 窗内（暖光）
+        d.rectangle([wx, win_y, wx + win_w, win_y + win_h],
+                    fill=C((246, 214, 150)))
+        # 木格
+        for gx in range(1, 4):
+            gxp = wx + win_w * gx / 4.0
+            d.line([(gxp, win_y), (gxp, win_y + win_h)], fill=C(PAL["wood_d"]),
+                   width=max(2, int(2.0 * SS)))
+        for gy in range(1, 3):
+            gyp = win_y + win_h * gy / 3.0
+            d.line([(wx, gyp), (wx + win_w, gyp)], fill=C(PAL["wood_d"]),
+                   width=max(2, int(2.0 * SS)))
+
+    # --- 门 ---
+    door_w = body_w * 0.16
+    door_h = body_h * 0.52
+    dx = bx0 + body_w * 0.5 - door_w * 0.5
+    dy0 = by1 - stone_h - door_h
+    d.rectangle([dx - 5 * SS, dy0 - 5 * SS, dx + door_w + 5 * SS, by1 - stone_h],
+                fill=C(PAL["wood_d"]))
+    d.rectangle([dx, dy0, dx + door_w, by1 - stone_h], fill=C(PAL["wood_m"]))
+    # 门缝
+    d.line([(dx + door_w * 0.5, dy0), (dx + door_w * 0.5, by1 - stone_h)],
+           fill=C(PAL["wood_d"]), width=max(2, int(2.2 * SS)))
+    # 门环
+    for sx in (0.30, 0.70):
+        px = dx + door_w * sx
+        py = dy0 + door_h * 0.55
+        d.ellipse([px - 4 * SS, py - 4 * SS, px + 4 * SS, py + 4 * SS],
+                  outline=C(PAL["gold"]), width=max(2, int(2.0 * SS)))
+
+    # --- 屋顶：灰瓦 + 起翘檐 ---
+    roof_h = H * 0.30
+    ov = W * 0.06   # 出檐
+    rx0 = bx0 - ov
+    rx1 = bx0 + body_w + ov
+    ry1 = by0 + H * 0.02
+    ry0 = ry1 - roof_h
+
+    # 屋脊（梯形）
+    ridge_inset = (rx1 - rx0) * 0.10
+    roof_pts = [(rx0, ry1), (rx1, ry1),
+                (rx1 - ridge_inset, ry0), (rx0 + ridge_inset, ry0)]
+    d.polygon(roof_pts, fill=C(PAL[roof_col]))
+
+    # 瓦垄（竖向明暗条纹）
+    n_rows = 18
+    for i in range(n_rows):
+        t = i / (n_rows - 1.0)
+        xa = rx0 + (rx1 - rx0) * t
+        xb = (rx0 + ridge_inset) + (rx1 - ridge_inset - rx0 - ridge_inset) * t
+        col = PAL[roof_col] if i % 2 == 0 else shade(PAL[roof_col], -0.16)
+        d.line([(xa, ry1), (xb, ry0)], fill=C(col), width=max(2, int((rx1 - rx0) / n_rows * 1.1)))
+
+    # 檐口（加厚的深色边）
+    d.line([(rx0, ry1), (rx1, ry1)], fill=C(shade(PAL[roof_col], -0.44)),
+           width=max(4, int(5 * SS)))
+    # 屋脊线
+    d.line([(rx0 + ridge_inset, ry0), (rx1 - ridge_inset, ry0)],
+           fill=C(shade(PAL[roof_col], -0.40)), width=max(4, int(5 * SS)))
+
+    # 起翘檐角（左右两端向上翘的小三角）
+    for side, xx in ((-1, rx0), (1, rx1)):
+        tip_x = xx + side * W * 0.028
+        tip_y = ry1 - H * 0.055
+        d.polygon([(xx, ry1), (tip_x, tip_y), (xx + side * W * 0.012, ry1 - H * 0.008)],
+                  fill=C(shade(PAL[roof_col], -0.30)))
+
+    # --- 楹柱（门前两根木柱）---
+    for sx in (0.16, 0.84):
+        px = bx0 + body_w * sx
+        d.rectangle([px - 4 * SS, by0 + H * 0.005, px + 4 * SS, by1 - stone_h],
+                    fill=C(PAL["wood_d"]))
+
+    # --- 灯笼 ---
+    if with_lantern:
+        for sx in (0.10, 0.90):
+            lx = bx0 + body_w * sx
+            ly = by0 + H * 0.10
+            r = W * 0.022
+            # 挂绳
+            d.line([(lx, ry1 + H * 0.01), (lx, ly - r * 1.3)], fill=C(PAL["wood_d"]),
+                   width=max(2, int(2.0 * SS)))
+            # 灯笼体
+            d.ellipse([lx - r, ly - r * 1.25, lx + r, ly + r * 1.25], fill=C(PAL["red"]))
+            d.ellipse([lx - r * 0.66, ly - r * 1.0, lx + r * 0.30, ly + r * 0.5],
+                      fill=C(shade(PAL["red"], 0.30), 200))
+            # 顶/底盖
+            d.rectangle([lx - r * 0.42, ly - r * 1.42, lx + r * 0.42, ly - r * 1.18],
+                        fill=C(PAL["gold"]))
+            d.rectangle([lx - r * 0.42, ly + r * 1.14, lx + r * 0.42, ly + r * 1.38],
+                        fill=C(PAL["gold"]))
+            # 穗
+            d.line([(lx, ly + r * 1.38), (lx, ly + r * 1.9)], fill=C(PAL["gold"]),
+                   width=max(2, int(1.8 * SS)))
+
+    # --- 匾额 / 幌子 ---
+    if with_sign:
+        sg_w = body_w * 0.22
+        sg_h = H * 0.055
+        sx = bx0 + body_w * 0.5 - sg_w * 0.5
+        sy = by0 + H * 0.005
+        d.rectangle([sx, sy, sx + sg_w, sy + sg_h], fill=C(PAL["wood_d"]))
+        d.rectangle([sx + 3 * SS, sy + 3 * SS, sx + sg_w - 3 * SS, sy + sg_h - 3 * SS],
+                    outline=C(PAL["gold"]), width=max(2, int(1.8 * SS)))
+
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+#  杂物：木桶 / 木箱 / 草垛 / 水缸
+# ===========================================================================
+def gen_barrel(name, w=88, h=104):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    W, H = w * SS, h * SS
+    cx = W * 0.5
+    top = H * 0.14
+    bot = H * 0.95
+    rw = W * 0.34
+
+    # 桶身（略鼓）
+    pts = []
+    for i in range(13):
+        t = i / 12.0
+        y = top + (bot - top) * t
+        bulge = 1.0 + 0.10 * math.sin(math.pi * t)
+        pts.append((cx - rw * bulge, y))
+    for i in range(13):
+        t = 1.0 - i / 12.0
+        y = top + (bot - top) * t
+        bulge = 1.0 + 0.10 * math.sin(math.pi * t)
+        pts.append((cx + rw * bulge, y))
+    d.polygon(pts, fill=C(PAL["wood_m"]))
+    # 竖木条
+    for i in range(7):
+        t = i / 6.0
+        x = cx - rw * 0.9 + rw * 1.8 * t
+        d.line([(x, top + 2 * SS), (x, bot - 2 * SS)],
+               fill=C(shade(PAL["wood_m"], -0.20 if i % 2 else -0.08)),
+               width=max(2, int(2.0 * SS)))
+    # 铁箍
+    for ty in (0.26, 0.72):
+        yy = top + (bot - top) * ty
+        d.line([(cx - rw * 1.04, yy), (cx + rw * 1.04, yy)],
+               fill=C((96, 96, 104)), width=max(3, int(3.4 * SS)))
+    # 桶盖
+    d.ellipse([cx - rw * 0.94, top - H * 0.045, cx + rw * 0.94, top + H * 0.045],
+              fill=C(shade(PAL["wood_l"], -0.10)))
+    d.ellipse([cx - rw * 0.94, top - H * 0.045, cx + rw * 0.94, top + H * 0.045],
+              outline=C(PAL["wood_d"]), width=max(2, int(2.2 * SS)))
+
+    finish(img, w, h, OUT / name)
+
+
+def gen_crate(name, w=96, h=96):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    W, H = w * SS, h * SS
+    # 3/4 视图：顶面 + 正面 + 侧面
+    top_y = H * 0.16
+    left_x = W * 0.10
+    right_x = W * 0.90
+    mid_y = H * 0.46
+    front_bot = H * 0.94
+    depth = W * 0.22
+
+    # 顶面
+    d.polygon([(left_x + depth * 0.5, top_y), (right_x - depth * 0.5, top_y),
+               (right_x, mid_y), (left_x, mid_y)],
+              fill=C(shade(PAL["wood_l"], 0.06)))
+    # 正面
+    d.polygon([(left_x, mid_y), (right_x, mid_y), (right_x, front_bot), (left_x, front_bot)],
+              fill=C(PAL["wood_m"]))
+    # 侧面（右侧）
+    d.polygon([(right_x, mid_y), (right_x + depth * 0.4, mid_y - depth * 0.18),
+               (right_x + depth * 0.4, front_bot - depth * 0.18), (right_x, front_bot)],
+              fill=C(shade(PAL["wood_m"], -0.24)))
+
+    # 正面木条 + 对角加固
+    for i in range(1, 4):
+        yy = mid_y + (front_bot - mid_y) * i / 4.0
+        d.line([(left_x, yy), (right_x, yy)], fill=C(PAL["wood_d"]), width=max(2, int(2.0 * SS)))
+    d.line([(left_x, mid_y), (right_x, front_bot)], fill=C(PAL["wood_d"]),
+           width=max(2, int(2.4 * SS)))
+    # 边框
+    for seg in [
+        [(left_x, top_y), (right_x - depth * 0.5, top_y)],
+        [(left_x + depth * 0.5, top_y), (right_x, mid_y)],
+        [(left_x, top_y), (left_x, front_bot)],
+        [(right_x, mid_y), (right_x, front_bot)],
+        [(left_x, front_bot), (right_x, front_bot)],
+    ]:
+        d.line(seg, fill=C(PAL["wood_d"]), width=max(3, int(3.2 * SS)))
+
+    finish(img, w, h, OUT / name)
+
+
+def gen_haystack(name, w=112, h=104):
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    W, H = w * SS, h * SS
+    cx = W * 0.5
+    bot = H * 0.95
+    rw = W * 0.40
+    rh = H * 0.42
+
+    d.ellipse([cx - rw, bot - rh * 2, cx + rw, bot + rh * 0.15],
+              fill=C((196, 164, 88)))
+    # 稻草纹理
+    for i in range(46):
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(0.15, 0.95)
+        x0 = cx + math.cos(a) * rw * rr
+        y0 = bot - rh + math.sin(a) * rh * 0.9 * rr
+        d.line([(x0, y0), (x0 + rng.uniform(-10, 10) * SS, y0 + rng.uniform(-6, 6) * SS)],
+               fill=C((168, 136, 68), 200), width=max(1, int(1.4 * SS)))
+    # 高光
+    d.arc([cx - rw * 0.72, bot - rh * 1.85, cx + rw * 0.72, bot - rh * 0.2],
+          start=200, end=330, fill=C((232, 202, 128), 190), width=max(3, int(3.0 * SS)))
+    # 描边
+    d.ellipse([cx - rw, bot - rh * 2, cx + rw, bot + rh * 0.15],
+              outline=C(PAL["wood_d"]), width=max(2, int(2.4 * SS)))
+
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+#  青石板地面 tile（比纯色更接近参考图）
+# ===========================================================================
+def gen_stone_floor(name, w=64, h=64, seamless=True):
+    """不规则青石板 + 缝隙青草，四边可无缝平铺"""
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    W, H = w * SS, h * SS
+
+    d.rectangle([0, 0, W, H], fill=C(PAL["stone_gap"]))
+
+    # 铺 3x3 的不规则石板，边缘溢出以保持无缝
+    cells = 2
+    for gy in range(cells):
+        for gx in range(cells):
+            x0 = W * gx / cells
+            y0 = H * gy / cells
+            cw = W / cells
+            ch = H / cells
+            # 每块石板略不规则
+            jitter = cw * 0.10
+            pts = [
+                (x0 + rng.uniform(0, jitter), y0 + rng.uniform(0, jitter)),
+                (x0 + cw - rng.uniform(0, jitter), y0 + rng.uniform(0, jitter)),
+                (x0 + cw - rng.uniform(0, jitter), y0 + ch - rng.uniform(0, jitter)),
+                (x0 + rng.uniform(0, jitter), y0 + ch - rng.uniform(0, jitter)),
+            ]
+            col = rng.choice([PAL["stone_a"], PAL["stone_b"], PAL["stone_c"]])
+            d.polygon(pts, fill=C(col))
+            # 单块高光（左上）
+            d.line([pts[0], pts[1]], fill=C(shade(col, 0.16), 180),
+                   width=max(2, int(2.0 * SS)))
+            # 单块暗部（右下）
+            d.line([pts[2], pts[3]], fill=C(shade(col, -0.16), 160),
+                   width=max(2, int(2.0 * SS)))
+
+    # 石缝里长草
+    for i in range(rng.randint(6, 12)):
+        gx = rng.uniform(0, W)
+        gy = rng.uniform(0, H)
+        for b in range(rng.randint(1, 3)):
+            hh = rng.uniform(3, 7) * SS
+            d.line([(gx + b * 2 * SS, gy), (gx + b * 2 * SS + rng.uniform(-2, 2) * SS, gy - hh)],
+                   fill=C(PAL["grass_m"]), width=max(1, int(1.4 * SS)))
+
+    # 细碎噪点
+    for i in range(60):
+        px = rng.uniform(0, W)
+        py = rng.uniform(0, H)
+        d.point((px, py), fill=C(shade(PAL["stone_c"], -0.2), 90))
+
+    finish(img, w, h, OUT / name)
+
+
+def gen_grass_floor(name, w=64, h=64):
+    """草地 tile：多层绿色噪点 + 草叶纹"""
+    img = new_canvas(w, h)
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(hash(name) & 0xFFFF)
+    W, H = w * SS, h * SS
+
+    d.rectangle([0, 0, W, H], fill=C(PAL["grass_m"]))
+
+    # 大块深浅斑
+    for i in range(40):
+        cx = rng.uniform(0, W)
+        cy = rng.uniform(0, H)
+        r = rng.uniform(W * 0.10, W * 0.28)
+        col = PAL["grass_d"] if rng.random() < 0.45 else PAL["grass_l"]
+        d.ellipse([cx - r, cy - r * 0.8, cx + r, cy + r * 0.8], fill=C(col, 70))
+
+    # 草叶
+    for i in range(120):
+        gx = rng.uniform(0, W)
+        gy = rng.uniform(0, H)
+        hh = rng.uniform(3, 9) * SS
+        lean = rng.uniform(-0.4, 0.4)
+        col = rng.choice([PAL["grass_l"], PAL["grass_hi"], PAL["grass_d"]])
+        d.line([(gx, gy), (gx + lean * hh, gy - hh)], fill=C(col, 180),
+               width=max(1, int(1.3 * SS)))
+
+    finish(img, w, h, OUT / name)
+
+
+# ===========================================================================
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    n = 0
+
+    # 地面
+    gen_grass_floor("floor_grass.png")
+    gen_stone_floor("floor_stone.png")
+    n += 2
+
+    # 草 / 花
+    for i, nm in enumerate(["tuft_1.png", "tuft_2.png", "tuft_3.png"]):
+        gen_grass_tuft(nm, blades=6 + i * 2)
+        n += 1
+    gen_flower_patch("flower_yellow.png", colors=("flower_y",))
+    gen_flower_patch("flower_white.png", colors=("flower_w",))
+    gen_flower_patch("flower_mix.png", colors=("flower_y", "flower_w", "flower_p"), n=(5, 11))
+    n += 3
+
+    # 石头
+    gen_rock("rock_big_1.png", 144, 112, big=True)
+    gen_rock("rock_small_1.png", 96, 72, big=False)
+    gen_pebbles("pebbles.png")
+    n += 3
+
+    # 树
+    gen_tree("tree_green_1.png", 224, 320)
+    gen_tree("tree_green_2.png", 200, 288)
+    gen_tree("tree_blossom.png", 208, 304, blossom=True)
+    n += 3
+
+    # 建筑
+    gen_house("house_wall_1.png", 384, 320, with_lantern=True, with_sign=True)
+    gen_house("house_wall_2.png", 352, 300, with_lantern=True)
+    gen_house("house_inn.png", 416, 352, with_lantern=True, with_sign=True)
+    n += 3
+
+    # 杂物
+    gen_barrel("barrel.png")
+    gen_crate("crate.png")
+    gen_haystack("haystack.png")
+    n += 3
+
+    print(f"generated {n} deco assets -> {OUT}")
+
+
+if __name__ == "__main__":
+    main()
