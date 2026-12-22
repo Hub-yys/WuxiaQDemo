@@ -17,7 +17,6 @@ const SCENES := {
 	"village": "res://scenes/village/Village.tscn",
 	"forest": "res://scenes/village/Forest.tscn",
 	"shrine": "res://scenes/village/Shrine.tscn",
-	"battle": "res://scenes/battle/Battle.tscn",
 	"chapter_end": "res://scenes/ui/ChapterEnd.tscn",
 	"questlog": "res://scenes/ui/QuestLog.tscn",
 }

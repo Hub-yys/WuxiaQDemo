@@ -11,11 +11,11 @@
 
 | 组件 | 版本 | 本机路径 |
 |---|---|---|
-| Godot | **4.7.2 stable** | `D:\Godot 4.7\Godot_v4.7.2-stable_win64.exe` |
-| CLion | 2026.2.3（自带工具链） | `D:\CLion 2026.2.3` |
-| MinGW GCC | 15.2.0 | `D:\CLion 2026.2.3\bin\mingw\bin` |
-| CMake | 4.3.1 | `D:\CLion 2026.2.3\bin\cmake\win\x64\bin` |
-| Ninja | 1.13.2 | `D:\CLion 2026.2.3\bin\ninja\win\x64` |
+| Godot | **4.7.2 stable** | `D:\Godot\Godot_v4.7.2-stable_win64.exe` |
+| CLion | 2026.2.1（自带工具链） | `D:\CLion 2026.2.1` |
+| MinGW GCC | 15.2.0 | `D:\CLion 2026.2.1\bin\mingw\bin` |
+| CMake | 4.3.1 | `D:\CLion 2026.2.1\bin\cmake\win\x64\bin` |
+| Ninja | 1.13.2 | `D:\CLion 2026.2.1\bin\ninja\win\x64` |
 
 > CLion 里所有工具链都已自带，**不需要另外装 Visual Studio 或 MSVC**。
 
@@ -26,7 +26,7 @@
 ### ⭐ 推荐：在 CLion 里点一下就跑
 
 ```
-1. CLion → File → Open → 选 D:\AI WorkSpace\DeepseekSpace\WuxiaQDemo   （选目录，不是文件）
+1. CLion → File → Open → 选 D:\GitHub Project\WuxiaQDemo   （选目录，不是文件）
 2. 等右下角 CMake 配置完成（首次会构建 godot-cpp，约 10~15 分钟）
 3. 右上角运行配置选「▶ 运行游戏」→ 点绿色 ▶
 ```
@@ -38,8 +38,21 @@ CLion 工程已经配好三样东西：
 | 文件 | 作用 |
 |---|---|
 | `CMakePresets.json` | 预设 `clion-mingw`：CLion 自带 MinGW + Ninja，Release，产物直接输出到 `godot/bin/` |
-| `.idea/customTargets.xml` + `.idea/tools/external.tools.xml` | 外部构建目标 `CangHai`（调用 `build.bat`），点 Build 就编译 |
-| `.idea/runConfigurations/运行游戏.xml` | 运行配置：先执行 `CangHai` 构建，再启动 Godot 打开 `godot/` |
+| `CMakeLists.txt` 里的 `canghai_add_launcher()` | 生成 3 个**真 exe** 目标：`run_game` / `run_editor` / `run_import` |
+| `.idea/runConfigurations/运行游戏.xml` | 运行配置：绑定上面三个 exe 目标，先构建再启动 Godot |
+
+> ⚠️ **为什么运行目标必须是 exe**：`canghai` 本身是 SHARED 库（GDExtension DLL），
+> CLion 只对**有可执行产物的 target** 提供绿三角。把运行配置直接指向 `canghai` 会报
+> **`Error: Target is not specified`** —— Target 下拉框里没有任何可选项，无法 OK。
+> 所以用 `canghai_add_launcher()` 生成薄壳 exe 去拉起 Godot。
+
+运行配置对应关系：
+
+| 运行配置 | 实际目标 | 作用 |
+|---|---|---|
+| ▶ 运行游戏 | `run_game` | 直接进游戏 |
+| ▶ 打开 Godot 编辑器 | `run_editor` | 打开编辑器改场景 |
+| ⟳ 导入资源并启动 | `run_import` | `--headless --import`，首次或删过 `.godot/` 后必须先跑一次 |
 
 配套脚本（也可以单独双击运行）：
 
@@ -52,12 +65,24 @@ CLion 工程已经配好三样东西：
 ### 也可以手动
 
 ```powershell
-cd "D:\AI WorkSpace\DeepseekSpace\WuxiaQDemo"
+cd "D:\GitHub Project\WuxiaQDemo"
 .\build.bat                    # 构建
 .\verify.ps1                   # 验收（构建/数据/资源/脚本/端到端/启动）
 ```
 
 首次全量编译要 10~15 分钟（godot-cpp 有 1300+ 个文件），之后增量编译只要几秒。
+
+> ⚠️ **`godot-cpp/` 是必需依赖，不是自带源码。** 本仓库里它是个 gitlink
+> （submodule），且 `.gitignore` 排除了 `godot-cpp/`。新克隆后该目录可能是**空的**，
+> 此时 CMake 配置会直接失败（`add_subdirectory(godot-cpp)` 找不到 CMakeLists.txt）。
+> 拉取方式：
+>
+> ```powershell
+> git -C "D:\GitHub Project\WuxiaQDemo" submodule update --init --recursive
+> ```
+>
+> 没有网络时，可以从本机其它 godot-cpp 工程（如 `D:\GitHub Project\MagicTower\godot-cpp`，
+> 已含 `gdextension/extension_api-4-7.json`）整份复制过来，效果相同。
 
 产物：`godot/bin/libcanghai.windows.editor.x86_64.dll`（约 1.8 MB）
 以及必须同目录的 `libwinpthread-1.dll`（构建脚本会自动复制）。
@@ -66,21 +91,32 @@ cd "D:\AI WorkSpace\DeepseekSpace\WuxiaQDemo"
 
 **方式 A：CLion 运行配置（推荐）** —— 见上，`▶ 运行游戏`。
 
+> **启动入口是 `scenes/Main.tscn`**（`run/main_scene`）：先出标题画面
+> （开始游戏 / 继续行程 / 退出江湖），点「开始游戏」后走 `Intro.tscn` 序章，
+> 再进梧桐村 `scenes/village/Village.tscn`。
+>
+> 想直接看梧桐村，不用改 `project.godot`，用：
+> ```powershell
+> & "D:\Godot\Godot_v4.7.2-stable_win64_console.exe" --path "...\godot" res://scenes/village/Village.tscn
+> ```
+> 开发期看角色动画的测试场 `scenes/PlayerHDTest.tscn` / `SpriteTest.tscn` / `WalkTest.tscn`
+> 也都还在，按同样方式直接指定即可，不要再改 `run/main_scene`。
+
 **方式 B：Godot 编辑器**
 ```
-打开 Godot 4.7 → Import → 选 D:\AI WorkSpace\DeepseekSpace\WuxiaQDemo\godot\project.godot
+打开 Godot 4.7 → Import → 选 D:\GitHub Project\WuxiaQDemo\godot\project.godot
 → F5 运行
 ```
 
 **方式 C：命令行**
 ```powershell
-& "D:\Godot 4.7\Godot_v4.7.2-stable_win64.exe" --path "D:\AI WorkSpace\DeepseekSpace\WuxiaQDemo\godot"
+& "D:\Godot\Godot_v4.7.2-stable_win64.exe" --path "D:\GitHub Project\WuxiaQDemo\godot"
 ```
 
 > ⚠️ **首次运行或删过 `.godot/` 缓存后**，必须先导入一次，否则 GDExtension 不会被加载
 > （表现为日志里只有 `内核: GDScript(兜底)`）：
 > ```powershell
-> & "D:\Godot 4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path "...\godot" --import
+> & "D:\Godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "...\godot" --import
 > ```
 
 ### 3. 操作

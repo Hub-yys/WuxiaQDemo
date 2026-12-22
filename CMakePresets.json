@@ -9,21 +9,22 @@
     {
       "name": "clion-mingw",
       "displayName": "CLion MinGW (editor)",
-      "description": "用 CLion 自带的 MinGW GCC + Ninja 构建 GDExtension。产物输出到 godot/bin/。",
+      "description": "用本机 CLion 自带的 MinGW GCC + Ninja 构建 GDExtension。产物输出到 godot/bin/。",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/editor",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_MAKE_PROGRAM": "D:/CLion 2026.2.3/bin/ninja/win/x64/ninja.exe",
-        "CMAKE_C_COMPILER": "D:/CLion 2026.2.3/bin/mingw/bin/gcc.exe",
-        "CMAKE_CXX_COMPILER": "D:/CLion 2026.2.3/bin/mingw/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "D:/CLion 2026.2.1/bin/ninja/win/x64/ninja.exe",
+        "CMAKE_C_COMPILER": "D:/CLion 2026.2.1/bin/mingw/bin/gcc.exe",
+        "CMAKE_CXX_COMPILER": "D:/CLion 2026.2.1/bin/mingw/bin/g++.exe",
         "GODOTCPP_TARGET": "editor",
         "GODOTCPP_API_VERSION": "4.7",
         "GODOTCPP_USE_STATIC_CPP": "OFF",
+        "GODOT_EXE": "D:/Godot/Godot_v4.7.2-stable_win64_console.exe",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       },
       "environment": {
-        "PATH": "D:/CLion 2026.2.3/bin/mingw/bin;$penv{PATH}"
+        "PATH": "D:/CLion 2026.2.1/bin/mingw/bin;$penv{PATH}"
       }
     }
   ],

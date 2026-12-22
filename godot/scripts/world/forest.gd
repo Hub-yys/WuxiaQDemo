@@ -258,12 +258,8 @@ func _trigger_dogs() -> void:
 		return
 	if g.gs.get_flag("forest_dogs_done"):
 		return
-	# 注意：胜利标记要等**战斗胜利后**由 Game.finish_battle 设，
-	# 不能在这里无条件置位 —— 否则一旦战败，这个遭遇区就永久失效，
-	# 玩家再也打不到，芦花鸡支线也卡死。
-	_transitioning = true
-	g.set_meta("battle_key", "chicken_dogs")
-	g.goto_scene_key("battle")
+	# 实时战斗：敌人直接出现在林子里，原地开打。
+	_start_encounter("chicken_dogs")
 
 
 func _trigger_zhencha() -> void:
@@ -274,10 +270,8 @@ func _trigger_zhencha() -> void:
 		return
 	if g.gs.get_flag("forest_zhencha_done"):
 		return
-	# 同上：胜利后才置位，战败可重打。
-	_transitioning = true
-	g.set_meta("battle_key", "shanzei_zhencha")
-	g.goto_scene_key("battle")
+	# 实时战斗：同上，原地开打。
+	_start_encounter("shanzei_zhencha")
 
 
 func _back_to_village() -> void:
@@ -288,3 +282,22 @@ func _back_to_village() -> void:
 		return
 	_transitioning = true
 	g.goto_scene_key("village", "forest")
+
+
+## 通用：启动一场实时遭遇战，胜利后由 Game 置位 flag 并上报任务
+func _start_encounter(key: String) -> void:
+	var g := get_node_or_null("/root/Game")
+	if g == null:
+		return
+	var cfg: Dictionary = g.get_encounter_config(key)
+	if cfg.is_empty():
+		return
+	var ids: Array = cfg.get("enemies", [])
+	start_realtime_battle(ids, func(victory: bool, _result: Dictionary):
+		_transitioning = false
+		if victory:
+			g.on_encounter_won(key)
+		else:
+			# 战败：不死，回村调息（和旧回合制的宽松处理一致）
+			g.toast("你被打倒了……回村调息后再来。")
+	)

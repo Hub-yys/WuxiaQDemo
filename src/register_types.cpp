@@ -10,9 +10,9 @@
 #include "game_database.h"
 #include "game_state.h"
 
-// --- 战斗 ---
-#include "battle/battle_system.h"
-#include "battle/battle_unit.h"
+// --- 实时战斗 ---
+#include "rtbattle/realtime_unit.h"
+#include "rtbattle/realtime_system.h"
 
 // --- 任务 / 对话 ---
 #include "npc/dialogue_runner.h"
@@ -28,11 +28,11 @@ void initialize_canghai_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(CangHaiGameState);
 	GDREGISTER_CLASS(CangHaiDatabase);
 
-	GDREGISTER_CLASS(CangHaiBattleUnit);
-	GDREGISTER_CLASS(CangHaiBattleSystem);
-
 	GDREGISTER_CLASS(CangHaiQuestSystem);
 	GDREGISTER_CLASS(CangHaiDialogueRunner);
+
+	GDREGISTER_CLASS(CangHaiRTUnit);
+	GDREGISTER_CLASS(CangHaiRTSystem);
 
 	UtilityFunctions::print(u8("[CangHai] GDExtension 已加载 —— 所有 C++ 玩法系统就绪。"));
 }

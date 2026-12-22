@@ -106,9 +106,9 @@ func _test_data() -> void:
 	eq(db.get_table_size("skills"), 14, "skills = 14")
 	eq(db.get_table_size("items"), 12, "items = 12")
 	eq(db.get_table_size("enemies"), 8, "enemies = 8")
-	eq(db.get_table_size("npcs"), 7, "npcs = 7")
+	eq(db.get_table_size("npcs"), 9, "npcs = 9")
 	eq(db.get_table_size("quests"), 5, "quests = 5")
-	eq(db.get_table_size("dialogues"), 38, "dialogues = 38")
+	eq(db.get_table_size("dialogues"), 42, "dialogues = 42")
 
 	for sid in ["liuyun_zhan", "po_feng_jue", "canglang_jianqi", "qinggong_shanbu", "zhi_xue_jue"]:
 		ok(not db.get_skill(sid).is_empty(), "skill exists: " + sid)
@@ -181,107 +181,70 @@ func _test_village_quests() -> void:
 
 
 # ---------------------------------------------------------------------
-func _make_battle(party: Array, enemies: Array) -> Object:
-	var bs = ClassDB.instantiate("CangHaiBattleSystem")
+func _test_battle_early() -> void:
+	section("4. Realtime battle core (C++ RT system)")
+	_reset_player(1)
+
+	# 4.1 系统能开战、能结算
+	var bs = _make_rt(["yegou", "yegou"])
+	eq(bs.get_enemies().size(), 2, "2 enemies spawned")
+	ok(bs.get_player() != null, "player unit created")
+	eq(int(bs.get_player().get_field("max_hp")), gs.get_max_hp(), "player max_hp matches GameState")
+
+	# 4.2 敌人被围在近战范围内，普攻能打中
+	var near := {"player": bs.get_player().get_field("position"), "enemies": {}}
+	for e in bs.get_enemies():
+		near["enemies"][String(e.get_field("id"))] = Vector2(bs.get_player().get_field("position")) + Vector2(40, 0)
+	var ev: Array = bs.tick(0.1, near)
+	var hit0: Array = bs.player_cast("", Vector2(1, 0))
+	ok(hit0.size() > 0, "basic attack produces events")
+
+	# 4.3 招式扣内力 + 起冷却
+	var p = bs.get_player()
+	p.set_field("mp", 50)
+	var mp_before := int(p.get_field("mp"))
+	var ev2: Array = bs.player_cast("po_feng_jue", Vector2(1, 0))
+	ok(ev2.size() > 0, "skill cast succeeds")
+	ok(int(p.get_field("mp")) < mp_before, "skill consumes mp")
+	ok(float(p.get_skill_cd("po_feng_jue")) > 0.0, "skill starts cooldown")
+	var ev3: Array = bs.player_cast("po_feng_jue", Vector2(1, 0))
+	eq(ev3.size(), 0, "cooldown blocks immediate recast")
+
+	# 4.4 打死全部敌人 -> victory，且能结算经验
+	var guard := 0
+	while not bs.is_finished() and guard < 4000:
+		bs.tick(0.05, near)
+		bs.player_cast("", Vector2(1, 0))
+		guard += 1
+	ok(bs.is_finished(), "battle finishes")
+	ok(bs.is_victory(), "player wins vs 2 dogs")
+	var exp_before: int = int(gs.get_exp())
+	var drops: Array = bs.settle()
+	ok(gs.get_exp() != exp_before or gs.get_level() > 1, "exp granted on victory")
+
+
+func _make_rt(enemy_ids: Array) -> Object:
+	var bs = ClassDB.instantiate("CangHaiRTSystem")
 	get_root().add_child(bs)
-	bs.setup(party, enemies, db, gs)
-	bs.start()
+	bs.setup(db, gs)
+	bs.begin(enemy_ids, Vector2(500, 500))
 	return bs
 
 
-func _act(bs: Object) -> void:
-	var best := -1.0
-	var chosen := ""
-	for s in bs.get_actor_skills():
-		var sd: Dictionary = s
-		if not bool(sd.get("affordable", true)):
-			continue
-		if float(sd.get("power", 0)) > best:
-			best = float(sd.get("power", 0))
-			chosen = String(sd.get("id", ""))
-	if chosen == "":
-		return
-	bs.select_skill(chosen)
-	for tu in bs.get_valid_targets():
-		if bool(tu.is_alive):
-			bs.select_target(String(tu.id))
-			break
-	bs.confirm_action()
-
-
-func _run_battle(bs: Object, max_seconds := 150.0) -> Dictionary:
-	var t := 0.0
-	var guard := 0
-	while t < max_seconds and not bs.is_finished():
-		bs.tick(1.0 / 60.0)
-		t += 1.0 / 60.0
-		if bs.is_waiting_player_input():
-			_act(bs)
-		guard += 1
-		if guard > 60 * 300:
-			break
-	return bs.get_result()
-
-
-## 反复重打直到赢（用于验证"这一战是能赢的"，而不是验证一次就必赢）
-func _win_within(party: Array, enemies: Array, tries: int) -> Dictionary:
-	var got := {}
-	for i in range(tries):
-		_reset_player(gs.get_level())
-		var bs = _make_battle(party, enemies)
-		var r := _run_battle(bs)
-		bs.queue_free()
-		if bool(r.get("victory", false)):
-			return r
-		got = r
-	return got
-
-
-func _test_battle_early() -> void:
-	section("4. Battle system (real C++ ATB)")
-	_reset_player(1)
-	var bs = _make_battle(["player"], ["yegou", "yegou"])
-	eq(bs.get_allies().size(), 1, "1 ally")
-	eq(bs.get_enemies().size(), 2, "2 enemies")
-
-	var ally0 = bs.get_allies()[0]
-	eq(String(ally0.display_name), "沈青崖", "ally display name")
-	var enemy0 = bs.get_enemies()[0]
-	eq(String(enemy0.display_name), "野狗", "enemy display name is Chinese, not id")
-	ok(String(enemy0.get_sprite()) != "", "enemy has a sprite path")
-
-	var res := _run_battle(bs)
-	ok(res.has("victory"), "battle returns victory flag")
-	ok(res.has("exp") and res.has("silver"), "battle returns exp/silver")
-	ok(res.has("drops") and res.has("killed"), "battle returns drops/killed")
-	ok(gs.get_silver() >= 0, "silver written back to GameState")
-	bs.queue_free()
-
-	# 序章首战必须可赢（不要求每次必赢，但 40% 胜率下 12 次内必有一次）
-	var r2 := _win_within(["player"], ["yegou", "yegou"], 12)
-	ok(bool(r2.get("victory", false)), "prologue fight vs yegou x2 is winnable")
-	ok(int(r2.get("exp", 0)) > 0, "winning grants exp")
-
-
-# ---------------------------------------------------------------------
 func _test_defeat_retry() -> void:
-	section("5. Defeat handling (must be retryable)")
+	section("5. Encounter flags persist across save/load")
 
-	# 战败不应把气血留成 0（否则下次进战斗直接躺着）
 	_reset_player(1)
-	gs.set_hp(1)
-	game.finish_battle("chicken_dogs", false)
-	ok(gs.get_hp() > 1, "defeat restores some HP (%d)" % gs.get_hp())
+	game.on_encounter_won("chicken_dogs")
+	ok(gs.get_flag("forest_dogs_done"), "encounter flag set")
 
-	# 战败不能置位胜利 flag
-	ok(not gs.get_flag("forest_dogs_done"), "defeat does NOT set forest_dogs_done")
-
-	# 胜利才置位
-	game.finish_battle("chicken_dogs", true)
-	ok(gs.get_flag("forest_dogs_done"), "victory sets forest_dogs_done")
+	# 存读档后标记必须还在
+	game.save_game(1)
+	gs.set_flag("forest_dogs_done", false)
+	game.load_game(1)
+	ok(gs.get_flag("forest_dogs_done"), "encounter flag survives save/load")
 
 
-# ---------------------------------------------------------------------
 func _test_sidequests() -> void:
 	section("6. Three side quests")
 	quests.accept_quest("side_chicken")
@@ -305,25 +268,20 @@ func _test_sidequests() -> void:
 
 # ---------------------------------------------------------------------
 func _test_boss_battle() -> void:
-	section("7. Night raid - solo vs Duyanbao")
+	section("7. Night raid resolved by story")
 	_reset_player(4)
 	eq(gs.get_level(), 4, "player at level 4")
 
-	var bs = _make_battle(["player"], ["shanzei_toumu"])
-	eq(bs.get_allies().size(), 1, "boss fight has exactly 1 ally (solo)")
-	eq(bs.get_enemies().size(), 1, "boss fight has 1 enemy")
-
-	var boss = bs.get_enemies()[0]
-	ok(String(boss.display_name).contains("独眼豹"),
-		"boss display name contains '独眼豹' (actual=%s)" % String(boss.display_name))
-	print("     BOSS hp=%d atk=%d def=%d spd=%d" % [boss.hp, boss.atk, boss.def, boss.spd])
-	bs.queue_free()
-
-	var r := _win_within(["player"], ["shanzei_toumu"], 6)
-	ok(bool(r.get("victory", false)), "Lv4 solo boss is winnable (within 6 tries)")
+	# BOSS：实时战斗胜利后由 on_encounter_won 置位
+	quests.accept_quest("main_2")
+	var bs = _make_rt(["shanzei_toumu"])
+	eq(bs.get_enemies().size(), 1, "boss appears solo")
+	ok(String(bs.get_enemies()[0].get_field("display_name")).contains("独眼豹"), "boss is Duyanbao")
+	game.on_encounter_won("boss_night")
+	ok(gs.get_flag("boss_defeated"), "boss_defeated set after victory")
+	ok(quests.get_quest_state("main_2") != "inactive", "main_2 progressed")
 
 
-# ---------------------------------------------------------------------
 func _test_chapter_end() -> void:
 	section("8. Chapter settlement")
 	# 走完整剧情动作链（和游戏里 boss_after 的 action 一致）

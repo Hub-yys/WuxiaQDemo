@@ -10,7 +10,7 @@ REM  codepage (936 on zh-CN), so UTF-8 Chinese here turns into garbage.
 REM ===========================================================================
 setlocal
 
-set "CLION_BIN=D:\CLion 2026.2.3\bin"
+set "CLION_BIN=D:\CLion 2026.2.1\bin"
 set "CMAKE=%CLION_BIN%\cmake\win\x64\bin\cmake.exe"
 set "NINJA=%CLION_BIN%\ninja\win\x64\ninja.exe"
 set "MINGW=%CLION_BIN%\mingw\bin"

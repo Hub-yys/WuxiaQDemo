@@ -26,8 +26,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_yegou.png",
-    "portrait": "res://assets/portrait/enemy_yegou.png"
+    "sprite": "res://assets/char/enemy_yegou_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_yegou_hd.png"
   },
   {
     "id": "yebianfu",
@@ -51,8 +51,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_yebianfu.png",
-    "portrait": "res://assets/portrait/enemy_yebianfu.png"
+    "sprite": "res://assets/char/enemy_yebianfu_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_yebianfu_hd.png"
   },
   {
     "id": "shanzei_zhencha",
@@ -81,8 +81,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_shanzei_zhencha.png",
-    "portrait": "res://assets/portrait/enemy_shanzei_zhencha.png"
+    "sprite": "res://assets/char/enemy_shanzei_zhencha_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_shanzei_zhencha_hd.png"
   },
   {
     "id": "shanzei_louluo",
@@ -111,8 +111,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_shanzei_louluo.png",
-    "portrait": "res://assets/portrait/enemy_shanzei_louluo.png"
+    "sprite": "res://assets/char/enemy_shanzei_louluo_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_shanzei_louluo_hd.png"
   },
   {
     "id": "yezhu",
@@ -141,8 +141,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_yezhu.png",
-    "portrait": "res://assets/portrait/enemy_yezhu.png"
+    "sprite": "res://assets/char/enemy_yezhu_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_yezhu_hd.png"
   },
   {
     "id": "duzhu",
@@ -172,8 +172,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_duzhu.png",
-    "portrait": "res://assets/portrait/enemy_duzhu.png"
+    "sprite": "res://assets/char/enemy_duzhu_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_duzhu_hd.png"
   },
   {
     "id": "shanlang",
@@ -202,8 +202,8 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_shanlang.png",
-    "portrait": "res://assets/portrait/enemy_shanlang.png"
+    "sprite": "res://assets/char/enemy_shanlang_hd_single.png",
+    "portrait": "res://assets/portrait/enemy_shanlang_hd.png"
   },
   {
     "id": "shanzei_toumu",
@@ -243,7 +243,7 @@
         "count": 1
       }
     ],
-    "sprite": "res://assets/char/enemy_shanzei_toumu.png",
-    "portrait": "res://assets/portrait/enemy_shanzei_toumu.png"
+    "sprite": "res://assets/char/enemy_shanzei_toumu_hd_single.png",
+    "portrait": "res://assets/portrait/duyanbao_hd.png"
   }
 ]

@@ -139,6 +139,9 @@ func _build() -> void:
 	_name_bg.position = Vector2(22, -18)
 	_name_bg.size = Vector2(120, 38)
 	_name_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 立绘是 _panel 的后加兄弟节点，默认会盖住 _panel 的所有子节点（含这块名条），
+	# 说话人名就被立绘的下半身挡掉了。名条必须压在立绘上面。
+	_name_bg.z_index = 5
 	_panel.add_child(_name_bg)
 
 	_name_label = Util.label("", 23, Util.GOLD_LIGHT)

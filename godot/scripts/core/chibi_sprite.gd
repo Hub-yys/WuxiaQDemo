@@ -119,7 +119,28 @@ static func frame_texture(t: Texture2D, direction: String = "down", frame: int =
 
 ## 按路径直接取一帧
 static func make_texture(path: String, direction: String = "down", frame: int = 0) -> Texture2D:
-	return frame_texture(load_tex(path), direction, frame)
+	var t := load_tex(path)
+	if is_single_path(path):
+		return t
+	return frame_texture(t, direction, frame)
+
+
+## 单帧高清立绘约定：文件名以 _hd_single.png 结尾 → 整图就是一帧。
+## 必须显式约定：320×400 的高清单帧同样满足 is_sheet() 的「4:5 + 能被 4 整除 +
+## 不低于 256×320」，不打招呼就会被切成 16 块。
+static func is_single_path(path: String) -> bool:
+	return path.ends_with("_hd_single.png")
+
+
+## 按路径推导单帧尺寸（单帧高清立绘返回整图尺寸）
+static func frame_size_of(path: String) -> Vector2i:
+	var t := load_tex(path)
+	if t == null:
+		return Vector2i(FRAME_W, FRAME_H)
+	if is_single_path(path):
+		var s := t.get_size()
+		return Vector2i(int(s.x), int(s.y))
+	return frame_size(t)
 
 
 ## 一次性切出 4×4 全部帧，返回 [row0, row1, row2, row3]，每行是 4 个 AtlasTexture。

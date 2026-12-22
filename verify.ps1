@@ -19,7 +19,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root  = $PSScriptRoot
 $Proj  = Join-Path $Root "godot"
-$Godot = "D:\Godot 4.7\Godot_v4.7.2-stable_win64_console.exe"
+$Godot = "D:\Godot\Godot_v4.7.2-stable_win64_console.exe"
 $Dll   = Join-Path $Proj "bin\libcanghai.windows.editor.x86_64.dll"
 
 $script:fail = 0
@@ -43,7 +43,7 @@ foreach ($f in @("canghai.gdextension", "libwinpthread-1.dll")) {
 
 Write-Host ""
 Write-Host "========== 2. Data files ==========" -ForegroundColor Cyan
-$tables = [ordered]@{ "skills" = 14; "items" = 12; "enemies" = 8; "npcs" = 7; "quests" = 5; "dialogues" = 38 }
+$tables = [ordered]@{ "skills" = 14; "items" = 12; "enemies" = 8; "npcs" = 9; "quests" = 5; "dialogues" = 42 }
 foreach ($k in $tables.Keys) {
     $p = Join-Path $Proj "data\$k.json"
     if (-not (Test-Path $p)) { Fail "missing data/$k.json"; continue }

@@ -10,6 +10,11 @@ const PlayerScene = preload("res://scenes/Player.tscn")
 const DLG_SCRIPT = preload("res://scripts/ui/dialogue_box.gd")
 
 const TILE := 64.0
+## NPC 在屏幕上的标准身高（像素）。HD 立绘 400px 高 → 缩到 160，
+## 与主角（LEGACY_FRAME_H = 160）对齐；个体差异再乘 npcs.json 里的 scale。
+const NPC_DISPLAY_H := 160.0
+## NPC 脚底落在节点下方多少像素：与脚下阴影（30）/碰撞体（26）对齐。
+const NPC_FOOT_Y := 28.0
 
 var map_w := 40
 var map_h := 30
@@ -37,6 +42,11 @@ var _hint_label: Label
 var _prompt_panel: Panel
 var _transitioning := false
 var _bgm_done := false
+
+# --- 实时战斗 ---
+var _rt_layer: Node2D = null
+var _rt_system: Object = null
+var combat_active := false
 
 
 func _ready() -> void:
@@ -167,8 +177,9 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 	root.position = Vector2(cell.x * TILE + TILE * 0.5, cell.y * TILE + TILE * 0.5)
 	# 与装饰件/玩家用同一个 y-sort 公式，保证遮挡关系一致。
 	# z_as_relative 关掉，避免被父节点（Village 根，z=0）或任何祖先的 z 二次偏移。
+	# 基准用脚底（+NPC_FOOT_Y），和玩家（position.y + FOOT_Y）、道具（贴图底边）一致。
 	root.z_as_relative = false
-	root.z_index = GroundScript.ysort_z(root.position.y)
+	root.z_index = GroundScript.ysort_z(root.position.y + NPC_FOOT_Y)
 	root.set_meta("npc_id", nid)
 	root.set_meta("npc_data", npc)
 	root.set_meta("dialogue_id", String(npc.get("dialogue", "")))
@@ -177,10 +188,15 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 	# 小人（单帧尺寸由 chibi_sprite.gd 自动推导，不写死 96×120）
 	var npc_sprite_path := String(npc.get("sprite", ""))
 	var spr_tex := Chibi.make_texture(npc_sprite_path, "down", 0)
-	# 脚底锚点：贴图中心在节点原点（centered），要脚底落在原点就得偏移
-	# -frame_h/2。写死 -26 会让 96×120 陷进地面 34px、128×160 陷 54px。
-	var npc_fh := float(Chibi.frame_size(Chibi.load_tex(npc_sprite_path)).y)
-	var foot_y := -npc_fh * 0.5
+	# 脚底锚点：贴图中心在节点原点（centered），要脚底落在 NPC_FOOT_Y 就得按帧高反推 offset。
+	var npc_fh := float(Chibi.frame_size_of(npc_sprite_path).y)
+	# 屏幕尺寸锁死：立绘分辨率只是画质旋钮，显示高度恒为 NPC_DISPLAY_H。
+	var npc_data_scale := float(npc.get("scale", 1.0))
+	var npc_scale := NPC_DISPLAY_H / npc_fh * npc_data_scale
+	var disp_h := NPC_DISPLAY_H * npc_data_scale
+	# offset 是帧内像素坐标，会跟着 scale 缩放，所以先除以 npc_scale。
+	# +8：hd_character.py 的 fit_cell() 把内容底边放在 cell_h - 8。
+	var foot_y := NPC_FOOT_Y / npc_scale - npc_fh * 0.5 + 8.0
 	var spr := AnimatedSprite2D.new()
 	spr.name = "Sprite"
 	spr.offset = Vector2(0, foot_y)
@@ -191,18 +207,12 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 		st.name = "Body"
 		st.texture = spr_tex
 		st.offset = Vector2(0, foot_y)
-		# 复用同一张贴图的 NPC 做区分处理（例如 sunsao 借用 npc_ahe.png）：
-		# 换色调 + 水平翻转，避免玩家看到两个一模一样的角色。
-		var tint := _npc_tint(nid)
-		if tint != Color(1, 1, 1, 1):
-			st.modulate = tint
-		if _npc_flip(nid):
-			st.flip_h = true
+		st.scale = Vector2(npc_scale, npc_scale)
 		root.add_child(st)
 		var bob := create_tween().set_loops()
 		var by := st.offset.y
 		var bd := 1.3 + randf() * 0.6
-		bob.tween_property(st, "offset:y", by - 2.5, bd).set_trans(Tween.TRANS_SINE)
+		bob.tween_property(st, "offset:y", by - 2.5 / npc_scale, bd).set_trans(Tween.TRANS_SINE)
 		bob.tween_property(st, "offset:y", by, bd).set_trans(Tween.TRANS_SINE)
 	else:
 		# 缺图用色块小人
@@ -243,13 +253,12 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 	# 注意：Label 是 Control，挂在 Node2D 下时 position/size 需要显式给，
 	#       而且 Control 的 z_index 不参与 Node2D 的排序 —— 所以给一个较大的 z_index 保证在最上层。
 	#
-	# ⚠️ 纵向位置必须避开角色本体：精灵 offset = (0, -frame_h/2)、居中绘制，
-	#    128×160 帧的内容占局部 y ≈ -153..-7。名字写 -136 会直接压在头发上，
-	#    称号写 -88 更是落在胸口，和衣服糊成一片白雾（看起来像特效）。
-	#    现在：名字放头顶上方 (-176)，称号叠在名字上方 (-200)，交互提示贴头顶 (-150)。
+	# ⚠️ 纵向位置必须避开角色本体：头顶在 NPC_FOOT_Y - disp_h，标签一律按这个基准往上排，
+	#    写死数值会在换了立绘/身高（阿禾 0.78、独眼豹 1.12）后压到头发或胸口上。
+	var head_top := NPC_FOOT_Y - disp_h
 	var nl := Util.label(String(npc.get("name", nid)), 18, Util.GOLD_LIGHT)
 	nl.name = "NameTag"
-	nl.position = Vector2(-80, -176)
+	nl.position = Vector2(-80, head_top - 38.0)
 	nl.size = Vector2(160, 26)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -262,7 +271,7 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 	if title != "":
 		var tl := Util.label(title, 13, Color(0.78, 0.74, 0.62))
 		tl.name = "TitleTag"
-		tl.position = Vector2(-90, -200)
+		tl.position = Vector2(-90, head_top - 62.0)
 		tl.size = Vector2(180, 20)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tl.modulate.a = 0.7
@@ -272,7 +281,7 @@ func _make_npc_node(nid: String, npc: Dictionary) -> Node2D:
 	# 头顶「E 对话」提示（靠近才显示）
 	var hint := Util.label("[E] 交谈", 16, Util.GOLD)
 	hint.name = "InteractHint"
-	hint.position = Vector2(-60, -150)
+	hint.position = Vector2(-60, head_top - 22.0)
 	hint.size = Vector2(120, 22)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.visible = false
@@ -313,19 +322,6 @@ func _npc_fallback_color(nid: String) -> Color:
 	return palette.get(nid, Color("666666"))
 
 
-## 复用他人贴图的 NPC 用色调区分（sunsao 借用 npc_ahe.png）
-func _npc_tint(nid: String) -> Color:
-	match nid:
-		"sunsao":
-			return Color(1.0, 0.86, 1.02, 1.0)   # 偏暖紫的妇人色
-	return Color(1, 1, 1, 1)
-
-
-## 复用他人贴图的 NPC 用水平翻转区分
-func _npc_flip(nid: String) -> bool:
-	return nid == "sunsao"
-
-
 # ---------------------------------------------------------------------
 #  玩家
 # ---------------------------------------------------------------------
@@ -336,10 +332,6 @@ func _build_player() -> void:
 		player = load("res://scripts/world/player.gd").new()
 	player.name = "Player"
 	add_child(player)
-	if player.has_method("setup_frames"):
-		var frames := Util.sheet_frames("res://assets/char/player_shenqingya.png", 4, 4, 96, 120)
-		if not frames.is_empty():
-			player.setup_frames(frames)
 
 
 # ---------------------------------------------------------------------
@@ -445,6 +437,10 @@ func _process(delta: float) -> void:
 	if _transitioning:
 		return
 
+	# 实时战斗中：不弹交互提示、不响应对话键，避免和 J/K/L 抢输入
+	if combat_active:
+		return
+
 	# 交互提示：找最近的可交互对象
 	var best: Node = null
 	var best_d := 78.0
@@ -492,10 +488,25 @@ func _interact(n: Node) -> void:
 	if n.has_method("on_interact"):
 		n.call("on_interact")
 		return
+	var door := String(n.get_meta("door_scene", ""))
+	if door != "":
+		_use_door(door, String(n.get_meta("door_spawn", "")))
+		return
 	var dlg := String(n.get_meta("dialogue_id", ""))
 	if dlg == "":
 		return
 	start_dialogue(dlg)
+
+
+## 门口进出：切换到目标场景并指定落点（spawns 里有对应 key）
+func _use_door(scene_key: String, spawn: String) -> void:
+	if _transitioning:
+		return
+	var g := get_node_or_null("/root/Game")
+	if g == null:
+		return
+	_transitioning = true
+	g.goto_scene_key(scene_key, spawn)
 
 
 # ---------------------------------------------------------------------
@@ -635,17 +646,89 @@ func _report(kind: String, target: String, count: int = 1) -> void:
 
 
 ## 添加一个可交互物件（采集点、宝箱、告示等）
+# =====================================================================
+#  实时战斗（大世界原地开打）
+# =====================================================================
+## 在当前世界地图上直接开打，不切场景。
+## enemy_ids 来自 Game.get_encounter_config()；结束后回调 on_done(victory, result)。
+func start_realtime_battle(enemy_ids: Array, on_done: Callable = Callable()) -> void:
+	if combat_active:
+		return
+	var g := get_node_or_null("/root/Game")
+	if g == null:
+		return
+	if not ClassDB.class_exists("CangHaiRTSystem"):
+		push_warning("[WorldBase] 实时战斗核心不可用（CangHaiRTSystem 未注册）")
+		if on_done.is_valid():
+			on_done.call(true, {})
+		return
+
+	_rt_system = ClassDB.instantiate("CangHaiRTSystem")
+	add_child(_rt_system)
+	_rt_system.setup(g.db, g.gs)
+
+	var ppos: Vector2 = player.position if player != null else Vector2(640, 400)
+	_rt_system.begin(enemy_ids, ppos)
+
+	var layer_script := load("res://scripts/battle/realtime_layer.gd")
+	if layer_script == null:
+		push_error("[WorldBase] 缺少 realtime_layer.gd")
+		return
+	_rt_layer = Node2D.new()
+	_rt_layer.name = "RTBattleLayer"
+	_rt_layer.set_script(layer_script)
+	add_child(_rt_layer)
+	_rt_layer.start(_rt_system, self, player)
+	_rt_layer.battle_finished.connect(_on_rt_battle_finished.bind(on_done))
+	combat_active = true
+
+
+func _on_rt_battle_finished(victory: bool, result: Dictionary, on_done: Callable) -> void:
+	combat_active = false
+	if _rt_layer != null and is_instance_valid(_rt_layer):
+		_rt_layer = null
+	# C++ 系统节点由 layer 释放时留下的引用一并清掉
+	if _rt_system != null and is_instance_valid(_rt_system):
+		_rt_system.queue_free()
+		_rt_system = null
+	if on_done.is_valid():
+		on_done.call(victory, result)
+
+
+func set_combat_active(v: bool) -> void:
+	combat_active = v
+
+
+func is_combat_active() -> bool:
+	return combat_active
+
+
 func add_interactable(px_pos: Vector2, dialogue_id: String, tip: String = "[E] 查看",
-		color: Color = Color(0.8, 0.7, 0.3), shape: String = "box") -> Node2D:
+		color: Color = Color(0.8, 0.7, 0.3), shape: String = "box",
+		door_scene: String = "", door_spawn: String = "") -> Node2D:
 	var root := Node2D.new()
 	root.position = px_pos
 	root.z_index = GroundScript.ysort_z(px_pos.y)
 	root.set_meta("dialogue_id", dialogue_id)
+	if door_scene != "":
+		root.set_meta("door_scene", door_scene)
+		root.set_meta("door_spawn", door_spawn)
 	root.add_to_group("interactable")
 
 	var visual := Node2D.new()
 	visual.name = "Visual"
-	if shape == "glow":
+	if shape == "door":
+		# 门口地垫：贴地椭圆，不像"色块按钮"
+		for r in [Vector2(30, 11), Vector2(22, 7)]:
+			var mat := Polygon2D.new()
+			var mpts := PackedVector2Array()
+			for i in 20:
+				var ma := TAU * float(i) / 20.0
+				mpts.append(Vector2(cos(ma) * r.x, sin(ma) * r.y))
+			mat.polygon = mpts
+			mat.color = Color(0.32, 0.22, 0.15, 0.55) if r.x > 25 else Color(0.45, 0.32, 0.22, 0.55)
+			visual.add_child(mat)
+	elif shape == "glow":
 		# 采集点：贴地柔光 + 一株草药贴图。
 		#
 		# 旧实现是一个 18px 的十二边形纯色块，悬在 y=-12 的空中
@@ -688,7 +771,8 @@ func add_interactable(px_pos: Vector2, dialogue_id: String, tip: String = "[E] �
 
 	var hint := Util.label(tip, 15, Util.GOLD)
 	hint.name = "InteractHint"
-	hint.position = Vector2(-70, -70)
+	hint.position = Vector2(-80, -104) if shape == "door" else Vector2(-70, -70)
+	hint.z_index = 100          # 提示文字永远压在角色/家具之上
 	hint.size = Vector2(140, 20)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.visible = false

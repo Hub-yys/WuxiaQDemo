@@ -11,6 +11,14 @@ build/
 out_tex/
 out_shots/
 bin/
+# godot/bin/ 下的 GDExtension 描述文件属于工程文件而不是编译产物，必须进仓库。
+# 注意：git 不会进入被排除的目录，所以要先放行目录本身，再放行该文件。
+# .uid 与仓库里其它 *.uid 一样由 Godot 生成、需要跟踪；~* 是 Godot 热重载的临时文件。
+!godot/bin/
+godot/bin/*
+!godot/bin/canghai.gdextension
+!godot/bin/canghai.gdextension.uid
+godot/bin/~*
 *.so
 *.dll
 *.dylib
@@ -28,6 +36,9 @@ cmake-build-*/
 .godot_tmp_user/
 
 # ============================================================
+# 移除的战斗系统归档（保留以便回滚，不进仓库）
+.removed_battle/
+
 #  临时产物（占 373M，根目录 _ 开头的所有东西）
 # ============================================================
 _*
@@ -50,7 +61,13 @@ venv/
 #  编辑器 / 系统
 # ============================================================
 .vscode/
+# .idea/ 整体不跟踪（workspace.xml、editor.xml 是个人 IDE 状态），
+# 但 runConfigurations/ 是可共享的工程配置：CLion 的运行项「▶ 运行游戏」
+# 就靠它，新克隆的工程应当自带。同样需要先放行目录本身。
 .idea/
+!.idea/
+.idea/*
+!.idea/runConfigurations/
 *.swp
 *.swo
 Thumbs.db

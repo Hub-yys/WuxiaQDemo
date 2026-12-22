@@ -21,6 +21,8 @@ var seed_val := 0
 var overrides: Dictionary = {}
 # 装饰件：Array of {id, pos(px), scale, solid(bool), size(Vector2)}
 var props: Array = []
+# 隐形碰撞块（没有贴图）：地图边界、水塘、牌坊立柱这类「看不见但不能走」的地方
+var blockers: Array[Rect2] = []
 
 var _prop_nodes: Array = []
 
@@ -172,6 +174,7 @@ func _build_tiles() -> void:
 	var hsh := RandomNumberGenerator.new()
 	hsh.seed = rng.randi()
 	var drop: Array = []
+	var interior := {}   # 子块 -> kind：8 邻居全是同类，覆盖率恒为 1
 	for cell in grid.keys():
 		var kk: String = grid[cell]
 		var same := 0
@@ -182,6 +185,7 @@ func _build_tiles() -> void:
 				if String(grid.get(cell + Vector2i(dx, dy), main_key)) == kk:
 					same += 1
 		if same >= 8:
+			interior[cell] = kk
 			continue          # 完全被同类包围 → 保留（保住区域主体）
 		# 邻居越少越容易被啃掉；keep_p 在 0.28..1.0 之间
 		if hsh.randf() > 0.28 + 0.09 * float(same):
@@ -243,42 +247,93 @@ func _build_tiles() -> void:
 		# 掩膜裁到包围盒 → 双线性放大到像素级 → 连续覆盖率场
 		var covs: Array = []
 		var tds: Array = []
+		var kind_index := {}     # kind -> covs / tds 的下标
 		for kname3 in masks.keys():
 			if not tiled.has(kname3):
 				continue
 			var mm: Image = masks[kname3]
 			var sub_img := mm.get_region(Rect2i(minx, miny, blocks_w, blocks_h))
 			sub_img.resize(bw, bh, Image.INTERPOLATE_BILINEAR)
+			kind_index[String(kname3)] = covs.size()
 			covs.append(sub_img.get_data())
 			tds.append(tiled[kname3].get_data())
 		if covs.size() > 0:
+			# 内块的覆盖率恒为 1，直接整段 blit；只有边缘子块才逐像素判
+			# 「谁的覆盖率最大」。原来整张包围盒逐像素跑，village 要 2.2 秒。
+			var row := miny
+			while row <= maxy:
+				var run_start := -1
+				var run_kind := ""
+				for cx in range(minx, maxx + 2):
+					var c := Vector2i(cx, row)
+					var is_inner := cx <= maxx and interior.has(c)
+					var k := String(interior[c]) if is_inner else ""
+					# 只有「run 已开着且种类没变」才接着延伸；种类相同但 run 已收口
+					# （上一段刚 flush 掉）必须重新开 run，否则整段会被 continue 吞掉
+					if run_start >= 0 and k == run_kind:
+						continue
+					if run_start >= 0:
+						canvas.blit_rect(tiled[run_kind], Rect2i(
+								run_start * sub_w, row * sub_h,
+								(cx - run_start) * sub_w, sub_h),
+								Vector2i(run_start * sub_w, row * sub_h))
+						run_start = -1
+					if is_inner:
+						run_start = cx
+						run_kind = k
+				row += 1
+
+			# 边缘子块 = 任何一个非内块子块的 3×3 邻域（覆盖率会从邻块渗过来）
+			var edge_cells := {}
+			for cell in grid.keys():
+				if interior.has(cell):
+					continue
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var c2: Vector2i = cell + Vector2i(dx, dy)
+						if c2.x < minx or c2.x > maxx or c2.y < miny or c2.y > maxy:
+							continue
+						if not interior.has(c2):
+							edge_cells[c2] = true
+
 			var wob := _wobble_field(bw, bh, rng).get_data()
 			var cdata := canvas.get_data()
-			var nk := covs.size()
 			# 噪声幅度：覆盖率 0..1，ramp 宽度约 1 子块(8px)，
 			# 0.55 约等于把边界横向推歪 ±4px，足够破掉直线感又不会啃掉细长地块
 			var amp := 0.55
-			for yy in bh:
-				var row_base := (py0 + yy) * iw + px0
-				var wrow := yy * bw
-				for xx in bw:
-					var di := wrow + xx
-					var nz := (float(wob[di]) / 255.0 - 0.5) * amp
-					var best := -1.0
-					var bi := -1
-					for ki in nk:
-						var cv := float(covs[ki][di]) / 255.0 + nz
-						if cv > best:
-							best = cv
-							bi = ki
-					if bi < 0 or best < 0.5:
-						continue
-					var si := (row_base + xx) * 4
-					var td: PackedByteArray = tds[bi]
-					cdata[si] = td[si]
-					cdata[si + 1] = td[si + 1]
-					cdata[si + 2] = td[si + 2]
-					cdata[si + 3] = td[si + 3]
+			for cell in edge_cells.keys():
+				# 只有在这个子块 3×3 邻域里出现过的地面才可能在这里赢
+				var act: Array = []
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var kn := String(grid.get(cell + Vector2i(dx, dy), ""))
+						if kind_index.has(kn) and not act.has(kind_index[kn]):
+							act.append(kind_index[kn])
+				if act.is_empty():
+					continue
+				var bx: int = (cell.x - minx) * sub_w
+				var by: int = (cell.y - miny) * sub_h
+				for yy in range(by, by + sub_h):
+					var row_base := (py0 + yy) * iw + px0
+					var wrow := yy * bw
+					for xx in range(bx, bx + sub_w):
+						var di := wrow + xx
+						var nz := (float(wob[di]) / 255.0 - 0.5) * amp
+						var best := -1.0
+						var bi := -1
+						for ki in act:
+							var cv := float(covs[ki][di]) / 255.0 + nz
+							if cv > best:
+								best = cv
+								bi = ki
+						if bi < 0 or best < 0.5:
+							continue
+						var si := (row_base + xx) * 4
+						var td: PackedByteArray = tds[bi]
+						cdata[si] = td[si]
+						cdata[si + 1] = td[si + 1]
+						cdata[si + 2] = td[si + 2]
+						cdata[si + 3] = td[si + 3]
 			canvas.set_data(iw, ih, false, Image.FORMAT_RGBA8, cdata)
 
 	# 再撒大量细碎噪点/草簇，让整张图"活"起来（这是好看的关键）
@@ -290,6 +345,27 @@ func _build_tiles() -> void:
 	spr.centered = false
 	spr.position = Vector2.ZERO
 	spr.z_index = -100
+	# 整图低频明暗起伏：4×4 的随机值交给 shader 双线性采样后相乘。
+	# 梯度平滑、没有块边界，看起来像自然光照不均；CPU 逐像素做同一件事
+	# 要 0.5 秒/种地面。
+	var low := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	for gy in 4:
+		for gx in 4:
+			var k := 1.0 + rng.randf_range(-0.07, 0.07)
+			low.set_pixel(gx, gy, Color(k, k, k, 1.0))
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform sampler2D shade : filter_linear, repeat_disable;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	COLOR = vec4(c.rgb * texture(shade, UV).r, c.a);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("shade", ImageTexture.create_from_image(low))
+	spr.material = mat
 	add_child(spr)
 
 
@@ -299,10 +375,11 @@ func _build_tiles() -> void:
 ## 两张不同尺度的随机图叠加：粗尺度（约 1/96）负责大起伏，细尺度（约 1/24）
 ## 负责小抖动。都用 BILINEAR 放大，所以结果处处连续、没有块边界。
 func _wobble_field(w: int, h: int, rng: RandomNumberGenerator) -> Image:
-	var out := Image.create(w, h, false, Image.FORMAT_L8)
+	var cw := maxi(2, w / 8)
+	var ch := maxi(2, h / 8)
 	var layers := [[96, 0.62], [24, 0.38]]
 	var acc := PackedFloat32Array()
-	acc.resize(w * h)
+	acc.resize(cw * ch)
 	acc.fill(0.0)
 	for li in layers.size():
 		var cell: int = layers[li][0]
@@ -313,17 +390,19 @@ func _wobble_field(w: int, h: int, rng: RandomNumberGenerator) -> Image:
 		for y in gh:
 			for x in gw:
 				small.set_pixel(x, y, Color(rng.randf(), 0, 0))
-		small.resize(w, h, Image.INTERPOLATE_BILINEAR)
+		small.resize(cw, ch, Image.INTERPOLATE_BILINEAR)
 		var sd := small.get_data()
-		for i in w * h:
+		for i in cw * ch:
 			acc[i] += (float(sd[i]) / 255.0 - 0.5) * amp
-	for i in w * h:
+	var out := Image.create(cw, ch, false, Image.FORMAT_L8)
+	for i in cw * ch:
 		var v := clampf(0.5 + acc[i], 0.0, 1.0)
-		out.set_pixel(i % w, i / w, Color(v, v, v))
+		out.set_pixel(i % cw, i / cw, Color(v, v, v))
+	out.resize(w, h, Image.INTERPOLATE_BILINEAR)
 	return out
 
 
-## 把一张无缝 tile 平铺成 (w,h) 的整图，每块随机翻转 + 全图低频明暗起伏。
+## 把一张无缝 tile 平铺成 (w,h) 的整图，每块随机翻转。
 ##
 ## ⚠️ 两个迭代中踩过的坑：
 ##   1) 只贴同一张 tile → 肉眼一眼看出复制（104 次重复）。
@@ -332,9 +411,8 @@ func _wobble_field(w: int, h: int, rng: RandomNumberGenerator) -> Image:
 ##
 ## 现在的做法：
 ##   - 平铺时只做 4 种翻转组合，**不改亮度** → 无缝 tile 镜像后接缝依然连续。
-##   - 明暗变化改用**整图低频噪声场**：先在一张小随机图上取随机值，
-##       resize 到全图（双线性插值）得到平滑渐变，再整体相乘。
-##     因为梯度是平滑的，没有任何块边界，看起来像自然光照不均。
+##   - 整图低频明暗起伏交给 shader（见 _build_tiles 末尾）：原来这里是
+##     逐像素 CPU 乘法，village 7 种地面 × 490 万像素要跑 3.8 秒。
 func _tile_full(src: Image, w: int, h: int, rng: RandomNumberGenerator) -> Image:
 	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	out.fill(Color.BLACK)
@@ -365,27 +443,6 @@ func _tile_full(src: Image, w: int, h: int, rng: RandomNumberGenerator) -> Image
 			if copy_w <= 0 or copy_h <= 0:
 				continue
 			out.blit_rect(blk, Rect2i(0, 0, copy_w, copy_h), dst)
-
-	# ── 平滑低频明暗场 ───────────────────────────────────────────
-	# 用 4×4 的粗网格随机值，双线性放大到全图 → 只有平缓的明暗过渡，
-	# 完全没有方块边界。幅度 ±7%，够打散重复感又不脏。
-	var gw := 4
-	var gh := 4
-	var low := Image.create(gw, gh, false, Image.FORMAT_RGB8)
-	for gy in gh:
-		for gx in gw:
-			var k := 1.0 + rng.randf_range(-0.07, 0.07)
-			low.set_pixel(gx, gy, Color(k, k, k))
-	low.resize(w, h, Image.INTERPOLATE_BILINEAR)
-
-	for py in h:
-		for px in w:
-			var c := out.get_pixel(px, py)
-			var f := low.get_pixel(px, py)
-			out.set_pixel(px, py, Color(
-					clampf(c.r * f.r, 0.0, 1.0),
-					clampf(c.g * f.g, 0.0, 1.0),
-					clampf(c.b * f.b, 0.0, 1.0), c.a))
 	return out
 
 
@@ -400,7 +457,8 @@ func _extract_palette(img: Image, kind: String) -> Dictionary:
 	var n := 0.0
 	var min_l := 9.0
 	var max_l := -9.0
-	var step := 2
+	# 1024² 的写实地面逐像素取样要 26 万次；取 1/128 的采样点足够算平均色
+	var step := maxi(2, maxi(img.get_width(), img.get_height()) / 128)
 	var y := 0
 	while y < img.get_height():
 		var x := 0
@@ -635,6 +693,12 @@ func add_prop(id: String, px_pos: Vector2, p_scale: float = 1.0, solid_size: Vec
 	props.append({"id": id, "pos": px_pos, "scale": p_scale, "solid": solid_size})
 
 
+## 加一块隐形碰撞（像素矩形，左上角 + 尺寸）。
+## 用来挡住没有贴图的地方：地图边界、水塘、牌坊的两根立柱。
+func add_blocker(rect: Rect2) -> void:
+	blockers.append(rect)
+
+
 func _build_props() -> void:
 	var solid_body := StaticBody2D.new()
 	solid_body.name = "PropColliders"
@@ -693,6 +757,14 @@ func _build_props() -> void:
 			cs.shape = rect
 			cs.position = pos + Vector2(0, -sz.y * 0.5)
 			solid_body.add_child(cs)
+
+	for b in blockers:
+		var cb := CollisionShape2D.new()
+		var rshape := RectangleShape2D.new()
+		rshape.size = b.size
+		cb.shape = rshape
+		cb.position = b.position + b.size * 0.5
+		solid_body.add_child(cb)
 
 
 ## 缺图时的程序化装饰件剪影

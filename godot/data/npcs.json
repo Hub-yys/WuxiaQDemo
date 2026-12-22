@@ -3,11 +3,11 @@
     "id": "liubo",
     "name": "柳伯",
     "title": "梧桐村村长",
-    "sprite": "res://assets/char/npc_liubo.png",
-    "portrait": "res://assets/portrait/liubo.png",
+    "sprite": "res://assets/char/npc_liubo_hd_single.png",
+    "portrait": "res://assets/portrait/liubo_hd.png",
     "pos": [
-      10,
-      10
+      14,
+      15
     ],
     "scene": "village",
     "dialogue": "liubo_main1"
@@ -16,11 +16,11 @@
     "id": "ahe",
     "name": "阿禾",
     "title": "村里的孩童",
-    "sprite": "res://assets/char/npc_ahe.png",
-    "portrait": "res://assets/portrait/ahe.png",
+    "sprite": "res://assets/char/npc_ahe_hd_single.png",
+    "portrait": "res://assets/portrait/ahe_hd.png",
     "pos": [
-      15,
-      15
+      19,
+      14
     ],
     "scene": "village",
     "dialogue": "ahe_greet",
@@ -36,17 +36,18 @@
         "liuyun_zhan",
         "po_feng_jue"
       ]
-    }
+    },
+    "scale": 0.78
   },
   {
     "id": "xiaoer",
     "name": "小二",
     "title": "梧桐客栈跑堂",
-    "sprite": "res://assets/char/npc_xiaoer.png",
-    "portrait": "res://assets/portrait/xiaoer.png",
+    "sprite": "res://assets/char/npc_xiaoer_hd_single.png",
+    "portrait": "res://assets/portrait/xiaoer_hd.png",
     "pos": [
-      19,
-      11
+      25,
+      15
     ],
     "scene": "village",
     "dialogue": "xiaoer_chat"
@@ -55,11 +56,11 @@
     "id": "laotie",
     "name": "老铁",
     "title": "村中铁匠",
-    "sprite": "res://assets/char/npc_laotie.png",
-    "portrait": "res://assets/portrait/laotie.png",
+    "sprite": "res://assets/char/npc_laotie_hd_single.png",
+    "portrait": "res://assets/portrait/laotie_hd.png",
     "pos": [
-      21,
-      15
+      28,
+      21
     ],
     "scene": "village",
     "dialogue": "laotie_ore"
@@ -68,11 +69,11 @@
     "id": "yaopo",
     "name": "药婆",
     "title": "药庐主人",
-    "sprite": "res://assets/char/npc_yaopo.png",
-    "portrait": "res://assets/portrait/yaopo.png",
+    "sprite": "res://assets/char/npc_yaopo_hd_single.png",
+    "portrait": "res://assets/portrait/yaopo_hd.png",
     "pos": [
-      7,
-      14
+      12,
+      21
     ],
     "scene": "village",
     "dialogue": "yaopo_herb"
@@ -81,11 +82,11 @@
     "id": "sunsao",
     "name": "孙嫂",
     "title": "洗衣妇",
-    "sprite": "res://assets/char/npc_ahe.png",
-    "portrait": "res://assets/portrait/ahe.png",
+    "sprite": "res://assets/char/npc_sunsao_hd_single.png",
+    "portrait": "res://assets/portrait/sunsao_hd.png",
     "pos": [
-      16,
-      13
+      13,
+      24
     ],
     "scene": "village",
     "dialogue": "sunsao_chat"
@@ -94,14 +95,41 @@
     "id": "duyanbao",
     "name": "独眼豹",
     "title": "山贼头目",
-    "sprite": "res://assets/char/enemy_shanzei_toumu.png",
-    "portrait": "res://assets/portrait/duyanbao.png",
+    "sprite": "res://assets/char/enemy_shanzei_toumu_hd_single.png",
+    "portrait": "res://assets/portrait/duyanbao_hd.png",
     "pos": [
-      15,
-      12
+      20,
+      10
     ],
     "scene": "village",
     "dialogue": "boss_before",
-    "hidden": true
+    "hidden": true,
+    "scale": 1.12
+  },
+  {
+    "id": "inn_xiaoer",
+    "name": "小二",
+    "title": "梧桐客栈跑堂",
+    "sprite": "res://assets/char/npc_xiaoer_hd_single.png",
+    "portrait": "res://assets/portrait/xiaoer_hd.png",
+    "pos": [
+      19,
+      4
+    ],
+    "scene": "inn_interior",
+    "dialogue": "inn_talk"
+  },
+  {
+    "id": "herb_yaopo",
+    "name": "药婆",
+    "title": "药庐主人",
+    "sprite": "res://assets/char/npc_yaopo_hd_single.png",
+    "portrait": "res://assets/portrait/yaopo_hd.png",
+    "pos": [
+      12,
+      6
+    ],
+    "scene": "herb_interior",
+    "dialogue": "herb_talk"
   }
 ]

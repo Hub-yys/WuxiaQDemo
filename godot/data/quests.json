@@ -6,7 +6,7 @@
     "desc": "柳伯说，入秋以来村外山道便不太平。先是货郎没了音讯，后来连下地的农人都被抢了去。他托你去村后树林看看——若真是山贼，梧桐村这把老骨头可挡不住。",
     "objectives": [
       { "kind": "talk", "target": "liubo", "count": 1, "desc": "与村长柳伯交谈" },
-      { "kind": "kill", "target": "shanzei_zhencha", "count": 2, "desc": "击退山道上的山贼斥候" }
+      { "kind": "flag", "target": "forest_zhencha_done", "desc": "走到村后山道，击退山贼斥候" }
     ],
     "rewards": {
       "silver": 80,
@@ -22,7 +22,7 @@
     "type": "side",
     "desc": "孙嫂拍着围裙直叹气：三只芦花鸡趁夜翻出了篱笆，一去不回。那鸡崽子认家，多半是被林子里的野狗惊散了。",
     "objectives": [
-      { "kind": "kill", "target": "yegou", "count": 2, "desc": "驱散林子里的野狗" },
+      { "kind": "flag", "target": "forest_dogs_done", "desc": "在林中驱散惊散鸡群的野狗" },
       { "kind": "collect", "target": "luhuaji", "count": 3, "desc": "找回走失的芦花鸡" }
     ],
     "rewards": {

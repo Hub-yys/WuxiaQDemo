@@ -2,16 +2,42 @@
   {
     "id": "intro_shrine",
     "lines": [
-      { "speaker": "", "text": "雨声。一下，一下，砸在青石板上。" },
-      { "speaker": "沈青崖", "text": "……咳咳。咳咳咳！", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "胸口像被人塞了一块烧红的铁。你撑着破了半边的泥像站起来，手心里全是血的锈味。" },
-      { "speaker": "沈青崖", "text": "这是……哪儿？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "我记得火。记得剑。记得师父把我推出山门的那只手——" },
-      { "speaker": "", "text": "然后……就什么都不记得了。" },
+      {
+        "speaker": "",
+        "text": "雨声。一下，一下，砸在青石板上。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……咳咳。咳咳咳！",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "胸口像被人塞了一块烧红的铁。你撑着破了半边的泥像站起来，手心里全是血的锈味。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "这是……哪儿？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "我记得火。记得剑。记得师父把我推出山门的那只手——"
+      },
+      {
+        "speaker": "",
+        "text": "然后……就什么都不记得了。"
+      },
       {
         "choice": [
-          { "text": "（低头查看自己）", "next": "intro_shrine_self" },
-          { "text": "（环顾这座破庙）", "next": "intro_shrine_look" }
+          {
+            "text": "（低头查看自己）",
+            "next": "intro_shrine_self"
+          },
+          {
+            "text": "（环顾这座破庙）",
+            "next": "intro_shrine_look"
+          }
         ]
       }
     ],
@@ -20,38 +46,93 @@
   {
     "id": "intro_shrine_self",
     "lines": [
-      { "speaker": "", "text": "一身湿透的青布短打，袖口烧焦了一角。腰间空着——不，还挂着一柄剑。" },
-      { "speaker": "沈青崖", "text": "断水……", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "你抽出半寸。剑身上没有锋，从剑锷往上三指处，齐齐断去。" },
-      { "speaker": "沈青崖", "text": "剑断了。人还活着。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "不知该算是幸，还是不幸。" },
-      { "action": "set_flag:awakened" }
+      {
+        "speaker": "",
+        "text": "一身湿透的青布短打，袖口烧焦了一角。腰间空着——不，还挂着一柄剑。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "断水……",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "你抽出半寸。剑身上没有锋，从剑锷往上三指处，齐齐断去。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "剑断了。人还活着。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "不知该算是幸，还是不幸。"
+      },
+      {
+        "action": "set_flag:awakened"
+      }
     ],
     "next": ""
   },
   {
     "id": "intro_shrine_look",
     "lines": [
-      { "speaker": "", "text": "供桌翻了，泥像缺了半个头。庙门外的雨幕里，能望见远处一点灯火——像个小村子。" },
-      { "speaker": "", "text": "神台底下压着一只油布包，还有一只豁口的陶罐，罐口塞着布。" },
-      { "speaker": "沈青崖", "text": "谁留下的？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "没有答案。只有雨。" },
-      { "action": "set_flag:awakened" }
+      {
+        "speaker": "",
+        "text": "供桌翻了，泥像缺了半个头。庙门外的雨幕里，能望见远处一点灯火——像个小村子。"
+      },
+      {
+        "speaker": "",
+        "text": "神台底下压着一只油布包，还有一只豁口的陶罐，罐口塞着布。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "谁留下的？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "没有答案。只有雨。"
+      },
+      {
+        "action": "set_flag:awakened"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "ahe_greet",
     "lines": [
-      { "speaker": "阿禾", "text": "喂！你就是那个从破庙里爬出来的人吧？", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "……全村都知道了？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "阿禾", "text": "那当然！王大爷天没亮就挨家挨户说啦——破庙里躺着个背剑的，八成是江湖上的人。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "阿禾", "text": "你真是大侠吗？会飞的那种？", "portrait": "res://assets/portrait/ahe.png" },
+      {
+        "speaker": "阿禾",
+        "text": "喂！你就是那个从破庙里爬出来的人吧？",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……全村都知道了？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "那当然！王大爷天没亮就挨家挨户说啦——破庙里躺着个背剑的，八成是江湖上的人。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "你真是大侠吗？会飞的那种？",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
       {
         "choice": [
-          { "text": "算是吧。", "next": "ahe_brag" },
-          { "text": "不是。只是个路过的。", "next": "ahe_humble" }
+          {
+            "text": "算是吧。",
+            "next": "ahe_brag"
+          },
+          {
+            "text": "不是。只是个路过的。",
+            "next": "ahe_humble"
+          }
         ]
       }
     ],
@@ -60,46 +141,118 @@
   {
     "id": "ahe_brag",
     "lines": [
-      { "speaker": "阿禾", "text": "哇——！我就知道！", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "阿禾", "text": "那你等一下能不能飞给我看？就一小下！", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "……先看路。地上滑。", "portrait": "res://assets/portrait/shenqingya.png" }
+      {
+        "speaker": "阿禾",
+        "text": "哇——！我就知道！",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "那你等一下能不能飞给我看？就一小下！",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……先看路。地上滑。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      }
     ],
     "next": "ahe_tip"
   },
   {
     "id": "ahe_humble",
     "lines": [
-      { "speaker": "阿禾", "text": "……哦。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "阿禾", "text": "不过背着剑还说不打紧的人，看起来也很像大侠啦。", "portrait": "res://assets/portrait/ahe.png" }
+      {
+        "speaker": "阿禾",
+        "text": "……哦。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "不过背着剑还说不打紧的人，看起来也很像大侠啦。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      }
     ],
     "next": "ahe_tip"
   },
   {
     "id": "ahe_tip",
     "lines": [
-      { "speaker": "阿禾", "text": "你要去找柳伯啦。柳伯是我们村长。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "阿禾", "text": "他这两天眉头皱得能夹死苍蝇，谁跟他说话都要挨骂。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "阿禾", "text": "还有啊，村后那片林子你别一个人去。里头有狗，还有……", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "还有什么？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "阿禾", "text": "……娘不让我说。", "portrait": "res://assets/portrait/ahe.png" }
+      {
+        "speaker": "阿禾",
+        "text": "你要去找柳伯啦。柳伯是我们村长。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "他这两天眉头皱得能夹死苍蝇，谁跟他说话都要挨骂。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "还有啊，村后那片林子你别一个人去。里头有狗，还有……",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "还有什么？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "……娘不让我说。",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "liubo_main1",
     "lines": [
-      { "speaker": "柳伯", "text": "……你醒了。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "破庙那一夜，雨大得能砸穿屋瓦。是阿禾他爹在门槛上把你抬回来的。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "多谢。救命之恩，记下了。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "谢字就不必了。你若真有心——替老朽做件事。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "", "text": "老人从怀里取出一卷黄纸。是村中的簿子，边角都磨软了。" },
-      { "speaker": "柳伯", "text": "入秋以来，山道上不太平。货郎没了音讯，连下地的农人也被抢了去，至今一个未回。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "老朽这把年纪，走不动山路。村里的后生……也没剩几个了。", "portrait": "res://assets/portrait/liubo.png" },
+      {
+        "speaker": "柳伯",
+        "text": "……你醒了。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "破庙那一夜，雨大得能砸穿屋瓦。是阿禾他爹在门槛上把你抬回来的。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "多谢。救命之恩，记下了。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "谢字就不必了。你若真有心——替老朽做件事。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "老人从怀里取出一卷黄纸。是村中的簿子，边角都磨软了。"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "入秋以来，山道上不太平。货郎没了音讯，连下地的农人也被抢了去，至今一个未回。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "老朽这把年纪，走不动山路。村里的后生……也没剩几个了。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
       {
         "choice": [
-          { "text": "（点头）我去看看。", "next": "liubo_accept" },
-          { "text": "（沉默）我不过一个过路人。", "next": "liubo_silent" }
+          {
+            "text": "（点头）我去看看。",
+            "next": "liubo_accept"
+          },
+          {
+            "text": "（沉默）我不过一个过路人。",
+            "next": "liubo_silent"
+          }
         ]
       }
     ],
@@ -108,134 +261,401 @@
   {
     "id": "liubo_silent",
     "lines": [
-      { "speaker": "柳伯", "text": "……过路人也好。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "这些年里，肯踏进这村子的过路人，你是头一个。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "……", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "老人没有催。他只是把那卷黄纸往你手里一塞，纸很轻，却像压了一村人的分量。" },
-      { "speaker": "柳伯", "text": "若真见着贼，莫要硬拼。见了什么，回来告诉老朽便是。", "portrait": "res://assets/portrait/liubo.png" }
+      {
+        "speaker": "柳伯",
+        "text": "……过路人也好。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "这些年里，肯踏进这村子的过路人，你是头一个。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "老人没有催。他只是把那卷黄纸往你手里一塞，纸很轻，却像压了一村人的分量。"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "若真见着贼，莫要硬拼。见了什么，回来告诉老朽便是。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      }
     ],
     "next": "liubo_accept"
   },
   {
     "id": "liubo_accept",
     "lines": [
-      { "speaker": "沈青崖", "text": "村后的林子，我去走走。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "（长揖到底）梧桐村，记你这一份情。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "林子东边有条土路，一直往北，走到头就是了。", "portrait": "res://assets/portrait/liubo.png" },
-      { "action": "accept_quest:main_1" },
-      { "action": "report:talk:liubo:1" },
-      { "action": "set_flag:main1_accepted" }
+      {
+        "speaker": "沈青崖",
+        "text": "村后的林子，我去走走。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "（长揖到底）梧桐村，记你这一份情。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "林子东边有条土路，一直往北，走到头就是了。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "action": "accept_quest:main_1"
+      },
+      {
+        "action": "report:talk:liubo:1"
+      },
+      {
+        "action": "set_flag:main1_accepted"
+      }
     ],
     "next": ""
   },
   {
     "id": "liubo_progress",
     "lines": [
-      { "speaker": "柳伯", "text": "山道上如何了？", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "还没摸清。林子里有野狗的痕迹，人的脚印也有。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "……莫急。你且当心。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "对了。药婆那儿缺止血草，老铁的铁砧也裂了。你若顺路，帮衬一把，村里人不会忘。", "portrait": "res://assets/portrait/liubo.png" }
+      {
+        "speaker": "柳伯",
+        "text": "山道上如何了？",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "还没摸清。林子里有野狗的痕迹，人的脚印也有。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "……莫急。你且当心。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "对了。药婆那儿缺止血草，老铁的铁砧也裂了。你若顺路，帮衬一把，村里人不会忘。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "liubo_report",
     "lines": [
-      { "speaker": "柳伯", "text": "回来了。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "山道上有斥候，两个。都拦下了。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "斥候……", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "", "text": "老人端着茶碗的手抖了一下。茶水晃出来，落在青石阶上。" },
-      { "speaker": "柳伯", "text": "不是寻常贼。寻常贼不会派人来踩盘子的。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "青崖，今夜莫要出村。听见锣声，就往祠堂跑。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "你在怕什么？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "……怕一个二十年前就该死的人。", "portrait": "res://assets/portrait/liubo.png" },
-      { "action": "complete_quest:main_1" }
+      {
+        "speaker": "柳伯",
+        "text": "回来了。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "山道上有斥候，两个。都拦下了。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "斥候……",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "老人端着茶碗的手抖了一下。茶水晃出来，落在青石阶上。"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "不是寻常贼。寻常贼不会派人来踩盘子的。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "青崖，今夜莫要出村。听见锣声，就往祠堂跑。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "你在怕什么？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "……怕一个二十年前就该死的人。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "action": "complete_quest:main_1"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "night_attack",
     "lines": [
-      { "speaker": "", "text": "夜半。雨刚停，村子静得能听见梧桐叶落地的声音。" },
-      { "speaker": "", "text": "然后——锣。" },
-      { "speaker": "小二", "text": "火！村口着火了——！", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "阿禾", "text": "柳伯！柳伯！山上来了好多人！好多好多人！", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "柳伯", "text": "都退到祠堂去！妇孺先走，男人抄家伙！", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "", "text": "火把从山道上连成一条赤蛇，正顺着土路往村中央游过来。" },
-      { "speaker": "柳伯", "text": "青崖。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "我在。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "祠堂的钥匙你拿着。（他把一枚滚烫的铜匙按进你掌心）这一夜，梧桐村托付你了。", "portrait": "res://assets/portrait/liubo.png" },
-      { "action": "accept_quest:main_2" },
-      { "action": "set_flag:night_started" }
+      {
+        "speaker": "",
+        "text": "夜半。雨刚停，村子静得能听见梧桐叶落地的声音。"
+      },
+      {
+        "speaker": "",
+        "text": "然后——锣。"
+      },
+      {
+        "speaker": "小二",
+        "text": "火！村口着火了——！",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "阿禾",
+        "text": "柳伯！柳伯！山上来了好多人！好多好多人！",
+        "portrait": "res://assets/portrait/ahe_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "都退到祠堂去！妇孺先走，男人抄家伙！",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "火把从山道上连成一条赤蛇，正顺着土路往村中央游过来。"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "青崖。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "我在。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "祠堂的钥匙你拿着。（他把一枚滚烫的铜匙按进你掌心）这一夜，梧桐村托付你了。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "action": "accept_quest:main_2"
+      },
+      {
+        "action": "set_flag:night_started"
+      }
     ],
-    "next": "boss_before"
+    "next": ""
   },
   {
     "id": "boss_before",
     "lines": [
-      { "speaker": "", "text": "火把把村中央的场院照得通红。一个人从火光里走出来，一手提着环首刀，一手插在腰上。" },
-      { "speaker": "独眼豹", "text": "哟——还真有人敢站出来。", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "独眼豹", "text": "小子，你听好了。我这一只手，能撕开你半张脸；我这一只眼——能看清你哪一招是虚的。", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "沈青崖", "text": "（拇指推开断水剑半寸）", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "独眼豹", "text": "那把剑……", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "", "text": "独眼豹停住了。火光在他那只独眼里跳了一下。" },
-      { "speaker": "独眼豹", "text": "剑没锋。人也瘦。可你站得住。", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "独眼豹", "text": "——我喜欢。梧桐村的人，今夜一个不留。杀完了，把你挂到村口那棵老梧桐上晒三天。", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "沈青崖", "text": "（他没有再说话，只是把那只断了锋的剑，横在了胸前）", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "action": "battle:boss_night" }
+      {
+        "speaker": "",
+        "text": "火把把村中央的场院照得通红。一个人从火光里走出来，一手提着环首刀，一手插在腰上。"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "哟——还真有人敢站出来。",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "小子，你听好了。我这一只手，能撕开你半张脸；我这一只眼——能看清你哪一招是虚的。",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "（拇指推开断水剑半寸）",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "那把剑……",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "独眼豹停住了。火光在他那只独眼里跳了一下。"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "剑没锋。人也瘦。可你站得住。",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "——我喜欢。梧桐村的人，今夜一个不留。杀完了，把你挂到村口那棵老梧桐上晒三天。",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "（他没有再说话，只是把那只断了锋的剑，横在了胸前）",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "刀光一闪。断水剑没有锋，可它劈下去的那一刻，独眼豹的环刀脱了手。"
+      }
     ],
     "next": ""
   },
   {
     "id": "boss_after",
     "lines": [
-      { "speaker": "", "text": "环首刀落进泥水里。独眼豹跪了下来，那只独眼还睁着，却没再看你。" },
-      { "speaker": "独眼豹", "text": "咳……断水。那是……沧浪的断水……", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "沈青崖", "text": "你说什么！", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "独眼豹", "text": "十年前那场火……不是你家的火。", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "沈青崖", "text": "（一把揪住他的衣领）你说清楚！", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "独眼豹", "text": "有人在后头……拿着刀……等着收尸……", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "独眼豹", "text": "……", "portrait": "res://assets/portrait/duyanbao.png" },
-      { "speaker": "", "text": "他没有再说下去。血从他嘴角淌下来，一滴一滴，落在被雨泡软了的泥里。" },
-      { "speaker": "", "text": "村人都从祠堂里出来了。没有人说话，只有火把噼啪地烧。" },
-      { "speaker": "柳伯", "text": "（从人群后慢慢走出来，手里捧着一册旧书）", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "这是他要抢的东西。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "一册纸？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "《梧桐剑谱》。梧桐村守了二十年的，从来不是这个村子，是这一册纸。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "柳伯", "text": "青崖，老朽教不动了。你带着它上路吧。", "portrait": "res://assets/portrait/liubo.png" },
-      { "speaker": "沈青崖", "text": "柳伯，我只是个过路人。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "柳伯", "text": "过路人也有过路人的道。老朽只求你一件事——走到西边去，替这一册纸找个能读懂它的人。", "portrait": "res://assets/portrait/liubo.png" },
-      { "action": "set_flag:boss_defeated" },
-      { "action": "complete_quest:main_2" }
+      {
+        "speaker": "",
+        "text": "环首刀落进泥水里。独眼豹跪了下来，那只独眼还睁着，却没再看你。"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "咳……断水。那是……沧浪的断水……",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "你说什么！",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "十年前那场火……不是你家的火。",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "（一把揪住他的衣领）你说清楚！",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "有人在后头……拿着刀……等着收尸……",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "独眼豹",
+        "text": "……",
+        "portrait": "res://assets/portrait/duyanbao_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "他没有再说下去。血从他嘴角淌下来，一滴一滴，落在被雨泡软了的泥里。"
+      },
+      {
+        "speaker": "",
+        "text": "村人都从祠堂里出来了。没有人说话，只有火把噼啪地烧。"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "（从人群后慢慢走出来，手里捧着一册旧书）",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "这是他要抢的东西。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "一册纸？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "《梧桐剑谱》。梧桐村守了二十年的，从来不是这个村子，是这一册纸。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "青崖，老朽教不动了。你带着它上路吧。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "柳伯，我只是个过路人。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "柳伯",
+        "text": "过路人也有过路人的道。老朽只求你一件事——走到西边去，替这一册纸找个能读懂它的人。",
+        "portrait": "res://assets/portrait/liubo_hd.png"
+      },
+      {
+        "action": "set_flag:boss_defeated"
+      },
+      {
+        "action": "complete_quest:main_2"
+      }
     ],
     "next": "chapter_end"
   },
   {
     "id": "chapter_end",
     "lines": [
-      { "speaker": "", "text": "天将明。雨停了。" },
-      { "speaker": "", "text": "梧桐叶落在断水剑的剑脊上。一叶，两叶。" },
-      { "speaker": "沈青崖", "text": "师父。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "沈青崖", "text": "我记起一点了。就一点。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "他抬头望西。晨光在那边山头裂开一道口子。" },
-      { "speaker": "沈青崖", "text": "……西边。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "action": "set_flag:chapter1_complete" }
+      {
+        "speaker": "",
+        "text": "天将明。雨停了。"
+      },
+      {
+        "speaker": "",
+        "text": "梧桐叶落在断水剑的剑脊上。一叶，两叶。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "师父。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "我记起一点了。就一点。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "他抬头望西。晨光在那边山头裂开一道口子。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……西边。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "action": "set_flag:chapter1_complete"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "xiaoer_chat",
     "lines": [
-      { "speaker": "小二", "text": "客官里边请——哟，您这一身湿的。灶上还热着水，来一碗？", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "沈青崖", "text": "银子不多。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "小二", "text": "得了，那给您添碗热的，算我请。这年头肯在路上走的，都不容易。", "portrait": "res://assets/portrait/xiaoer.png" },
+      {
+        "speaker": "小二",
+        "text": "客官里边请——哟，您这一身湿的。灶上还热着水，来一碗？",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "银子不多。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "得了，那给您添碗热的，算我请。这年头肯在路上走的，都不容易。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
       {
         "choice": [
-          { "text": "打听村里的事。", "next": "xiaoer_rumor" },
-          { "text": "打听山贼。", "next": "xiaoer_shanzei" },
-          { "text": "多谢，我先走了。", "next": "" }
+          {
+            "text": "打听村里的事。",
+            "next": "xiaoer_rumor"
+          },
+          {
+            "text": "打听山贼。",
+            "next": "xiaoer_shanzei"
+          },
+          {
+            "text": "多谢，我先走了。",
+            "next": ""
+          }
         ]
       }
     ],
@@ -244,36 +664,93 @@
   {
     "id": "xiaoer_rumor",
     "lines": [
-      { "speaker": "小二", "text": "梧桐村哪，太平二十年了。打从山那头的剑门散了，村外的道就慢慢荒了。", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "小二", "text": "——哎，这话可别往外说。柳伯不许人提「剑门」这两个字，提一次，脸就黑一次。", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "沈青崖", "text": "……剑门。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "小二", "text": "您也别问。二十年了，问的人不少，答上来的一个没有。", "portrait": "res://assets/portrait/xiaoer.png" }
+      {
+        "speaker": "小二",
+        "text": "梧桐村哪，太平二十年了。打从山那头的剑门散了，村外的道就慢慢荒了。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "——哎，这话可别往外说。柳伯不许人提「剑门」这两个字，提一次，脸就黑一次。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……剑门。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "您也别问。二十年了，问的人不少，答上来的一个没有。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "xiaoer_shanzei",
     "lines": [
-      { "speaker": "小二", "text": "独眼豹。您听过这名号没？", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "小二", "text": "半年里占了梧桐岭的黑风口，手底三四十号人。最近可好，一拨一拨往村里派探子。", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "沈青崖", "text": "探子？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "小二", "text": "……我瞧啊，这不是打劫。这是踩盘子。", "portrait": "res://assets/portrait/xiaoer.png" },
-      { "speaker": "小二", "text": "客官，您要真会两下子，早点走。梧桐村这潭水，底下比面上浑得多。", "portrait": "res://assets/portrait/xiaoer.png" }
+      {
+        "speaker": "小二",
+        "text": "独眼豹。您听过这名号没？",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "半年里占了梧桐岭的黑风口，手底三四十号人。最近可好，一拨一拨往村里派探子。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "探子？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "……我瞧啊，这不是打劫。这是踩盘子。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "客官，您要真会两下子，早点走。梧桐村这潭水，底下比面上浑得多。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "sunsao_chat",
     "lines": [
-      { "speaker": "孙嫂", "text": "哎哟，这位小哥——可曾见过我家的芦花鸡？三只呢！", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "三只？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "孙嫂", "text": "天没黑还在篱笆下刨食，一转眼全没影了。这鸡崽子认家，准是被什么撵进林子去了。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "孙嫂", "text": "我家那口子出山贩货去了，就剩我一个，哪敢进林子哟。", "portrait": "res://assets/portrait/ahe.png" },
+      {
+        "speaker": "孙嫂",
+        "text": "哎哟，这位小哥——可曾见过我家的芦花鸡？三只呢！",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "三只？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "天没黑还在篱笆下刨食，一转眼全没影了。这鸡崽子认家，准是被什么撵进林子去了。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "我家那口子出山贩货去了，就剩我一个，哪敢进林子哟。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
       {
         "choice": [
-          { "text": "我进林子里替你找找。", "next": "sunsao_accept" },
-          { "text": "抱歉，我还有事。", "next": "" }
+          {
+            "text": "我进林子里替你找找。",
+            "next": "sunsao_accept"
+          },
+          {
+            "text": "抱歉，我还有事。",
+            "next": ""
+          }
         ]
       }
     ],
@@ -282,45 +759,109 @@
   {
     "id": "sunsao_accept",
     "lines": [
-      { "speaker": "沈青崖", "text": "我去林子里看看。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "孙嫂", "text": "那可多谢了！那几只鸡呀，一听人唤「咯咯咯」就跟着走。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "孙嫂", "text": "……对了，林子里的野狗，最近凶得很。你手里那剑，是断的啊？", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "断的也够用。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "action": "accept_quest:side_chicken" }
+      {
+        "speaker": "沈青崖",
+        "text": "我去林子里看看。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "那可多谢了！那几只鸡呀，一听人唤「咯咯咯」就跟着走。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "……对了，林子里的野狗，最近凶得很。你手里那剑，是断的啊？",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "断的也够用。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "action": "accept_quest:side_chicken"
+      }
     ],
     "next": ""
   },
   {
     "id": "sunsao_wait",
     "lines": [
-      { "speaker": "孙嫂", "text": "找着了吗？没找着也不要紧，莫急莫急。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "孙嫂", "text": "林子东头那几丛芦苇边，鸡最爱往那儿钻。", "portrait": "res://assets/portrait/ahe.png" }
+      {
+        "speaker": "孙嫂",
+        "text": "找着了吗？没找着也不要紧，莫急莫急。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "林子东头那几丛芦苇边，鸡最爱往那儿钻。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "sunsao_done",
     "lines": [
-      { "speaker": "沈青崖", "text": "三只都在。拴在村口那棵树下了。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "孙嫂", "text": "哎哟我的祖宗们！", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "孙嫂", "text": "小哥你别走，我给你拿点东西——家里就这些了，莫嫌少。", "portrait": "res://assets/portrait/ahe.png" },
-      { "speaker": "沈青崖", "text": "……多谢嫂嫂。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "action": "complete_quest:side_chicken" }
+      {
+        "speaker": "沈青崖",
+        "text": "三只都在。拴在村口那棵树下了。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "哎哟我的祖宗们！",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "孙嫂",
+        "text": "小哥你别走，我给你拿点东西——家里就这些了，莫嫌少。",
+        "portrait": "res://assets/portrait/sunsao_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……多谢嫂嫂。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "action": "complete_quest:side_chicken"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "laotie_ore",
     "lines": [
-      { "speaker": "", "text": "哐——哐——。火星子溅在青石上，一碰就灭。" },
-      { "speaker": "老铁", "text": "站着，别挡光。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "……你连头都不抬？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "手上有活，抬眼就废了一炉。外乡人，要打家伙？", "portrait": "res://assets/portrait/laotie.png" },
+      {
+        "speaker": "",
+        "text": "哐——哐——。火星子溅在青石上，一碰就灭。"
+      },
+      {
+        "speaker": "老铁",
+        "text": "站着，别挡光。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……你连头都不抬？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "手上有活，抬眼就废了一炉。外乡人，要打家伙？",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
       {
         "choice": [
-          { "text": "我不是来打铁的。", "next": "laotie_talk" },
-          { "text": "你这铁砧裂了。", "next": "laotie_crack" }
+          {
+            "text": "我不是来打铁的。",
+            "next": "laotie_talk"
+          },
+          {
+            "text": "你这铁砧裂了。",
+            "next": "laotie_crack"
+          }
         ]
       }
     ],
@@ -329,28 +870,81 @@
   {
     "id": "laotie_talk",
     "lines": [
-      { "speaker": "老铁", "text": "那你来做什么。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "柳伯说村里缺人手。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "……柳伯。呵。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "行吧。既然来了，搭把手。把那边的水桶提过来。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "（他忽然瞥了眼你腰间的剑）……那剑，谁给你的？", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "记不清了。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "……记不清。好。有些事，记清了未必是福气。", "portrait": "res://assets/portrait/laotie.png" }
+      {
+        "speaker": "老铁",
+        "text": "那你来做什么。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "柳伯说村里缺人手。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "……柳伯。呵。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "行吧。既然来了，搭把手。把那边的水桶提过来。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "（他忽然瞥了眼你腰间的剑）……那剑，谁给你的？",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "记不清了。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "……记不清。好。有些事，记清了未必是福气。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "laotie_crack",
     "lines": [
-      { "speaker": "老铁", "text": "……眼倒是毒。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "", "text": "锤子停了。铁匠终于抬起头，眼里的血丝比火光还红。" },
-      { "speaker": "老铁", "text": "裂了三道。缺矿，补不了。梧桐岭的黑铁最好——可惜那块地方，现在姓独眼豹了。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "他手下的斥候，身上都背着麻袋。一袋，两炉。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "……小子，你身上有剑。", "portrait": "res://assets/portrait/laotie.png" },
+      {
+        "speaker": "老铁",
+        "text": "……眼倒是毒。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "锤子停了。铁匠终于抬起头，眼里的血丝比火光还红。"
+      },
+      {
+        "speaker": "老铁",
+        "text": "裂了三道。缺矿，补不了。梧桐岭的黑铁最好——可惜那块地方，现在姓独眼豹了。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "他手下的斥候，身上都背着麻袋。一袋，两炉。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "……小子，你身上有剑。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
       {
         "choice": [
-          { "text": "要多少？", "next": "laotie_accept" },
-          { "text": "我不欠人情。", "next": "laotie_refuse" }
+          {
+            "text": "要多少？",
+            "next": "laotie_accept"
+          },
+          {
+            "text": "我不欠人情。",
+            "next": "laotie_refuse"
+          }
         ]
       }
     ],
@@ -359,62 +953,169 @@
   {
     "id": "laotie_refuse",
     "lines": [
-      { "speaker": "老铁", "text": "对。别欠。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "欠人情的，最后都得用人命去还。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "……", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "（他重新举起锤子）想通了再来。矿，我不白要你的。", "portrait": "res://assets/portrait/laotie.png" }
+      {
+        "speaker": "老铁",
+        "text": "对。别欠。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "欠人情的，最后都得用人命去还。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "（他重新举起锤子）想通了再来。矿，我不白要你的。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "laotie_accept",
     "lines": [
-      { "speaker": "老铁", "text": "两袋。多一袋，我请你喝酒。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "酒就不必了。有口热的就成。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "（哼了一声，算是笑）好说。", "portrait": "res://assets/portrait/laotie.png" },
-      { "action": "accept_quest:side_ore" }
+      {
+        "speaker": "老铁",
+        "text": "两袋。多一袋，我请你喝酒。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "酒就不必了。有口热的就成。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "（哼了一声，算是笑）好说。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "action": "accept_quest:side_ore"
+      }
     ],
     "next": ""
   },
   {
     "id": "laotie_wait",
     "lines": [
-      { "speaker": "老铁", "text": "矿呢？", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "还没到手。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "……算了，不急。那地方不好去。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "命留着，比矿值钱。", "portrait": "res://assets/portrait/laotie.png" }
+      {
+        "speaker": "老铁",
+        "text": "矿呢？",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "还没到手。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "……算了，不急。那地方不好去。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "命留着，比矿值钱。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "laotie_done",
     "lines": [
-      { "speaker": "", "text": "你解下背上的麻袋，倒出两块矿石。铁匠伸手抄起一块，凑到火光底下。" },
-      { "speaker": "老铁", "text": "……", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "梧桐岭的料。二十年没摸到了。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "老铁", "text": "（他从炉边摸出一个小瓷瓶，扔给你）止血的。城里的货，比药婆的苦药管用。", "portrait": "res://assets/portrait/laotie.png" },
-      { "speaker": "沈青崖", "text": "……多谢。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "老铁", "text": "谢什么。各取所需。", "portrait": "res://assets/portrait/laotie.png" },
-      { "action": "complete_quest:side_ore" }
+      {
+        "speaker": "",
+        "text": "你解下背上的麻袋，倒出两块矿石。铁匠伸手抄起一块，凑到火光底下。"
+      },
+      {
+        "speaker": "老铁",
+        "text": "……",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "梧桐岭的料。二十年没摸到了。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "（他从炉边摸出一个小瓷瓶，扔给你）止血的。城里的货，比药婆的苦药管用。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……多谢。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "老铁",
+        "text": "谢什么。各取所需。",
+        "portrait": "res://assets/portrait/laotie_hd.png"
+      },
+      {
+        "action": "complete_quest:side_ore"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "yaopo_herb",
     "lines": [
-      { "speaker": "药婆", "text": "手伸出来。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "什么？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "手。伸出来。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "", "text": "她把枯瘦的三指搭在你腕上，闭上眼。良久，良久。" },
-      { "speaker": "药婆", "text": "……脉里有旧伤。不是这几日的。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "药婆", "text": "是十年前那把火，留下的。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "婆婆，你……", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "我什么都不知道。老婆子只会看脉，不会看命。", "portrait": "res://assets/portrait/yaopo.png" },
+      {
+        "speaker": "药婆",
+        "text": "手伸出来。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "什么？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "手。伸出来。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "她把枯瘦的三指搭在你腕上，闭上眼。良久，良久。"
+      },
+      {
+        "speaker": "药婆",
+        "text": "……脉里有旧伤。不是这几日的。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "是十年前那把火，留下的。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "婆婆，你……",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "我什么都不知道。老婆子只会看脉，不会看命。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
       {
         "choice": [
-          { "text": "十年前，山那头是不是有座剑门？", "next": "yaopo_ask" },
-          { "text": "请婆婆看看我的伤。", "next": "yaopo_heal" }
+          {
+            "text": "十年前，山那头是不是有座剑门？",
+            "next": "yaopo_ask"
+          },
+          {
+            "text": "请婆婆看看我的伤。",
+            "next": "yaopo_heal"
+          }
         ]
       }
     ],
@@ -423,27 +1124,76 @@
   {
     "id": "yaopo_ask",
     "lines": [
-      { "speaker": "沈青崖", "text": "十年前，山那头是不是有座剑门？", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "……", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "", "text": "她把手指收回去，慢慢地搓着，像在搓掉什么。" },
-      { "speaker": "药婆", "text": "山那头啊。有过一座，塌了。塌了二十年都没人肯去收拾。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "药婆", "text": "去的人，有的回来了，有的没有。回来的那些，也都闭了嘴。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "……我明白了。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "你明白什么了。你连自己叫什么都记不全。", "portrait": "res://assets/portrait/yaopo.png" }
+      {
+        "speaker": "沈青崖",
+        "text": "十年前，山那头是不是有座剑门？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "……",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "她把手指收回去，慢慢地搓着，像在搓掉什么。"
+      },
+      {
+        "speaker": "药婆",
+        "text": "山那头啊。有过一座，塌了。塌了二十年都没人肯去收拾。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "去的人，有的回来了，有的没有。回来的那些，也都闭了嘴。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……我明白了。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "你明白什么了。你连自己叫什么都记不全。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      }
     ],
     "next": "yaopo_heal"
   },
   {
     "id": "yaopo_heal",
     "lines": [
-      { "speaker": "药婆", "text": "伤我不治。治伤要药，药是钱，你身上没几个钱。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "……", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "不过你要真闲着，替婆婆做件事。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "药婆", "text": "村后林子，背阴的地方长止血草。叶背带霜，掐断了有暗红的汁，那才是好药。采三株回来。", "portrait": "res://assets/portrait/yaopo.png" },
+      {
+        "speaker": "药婆",
+        "text": "伤我不治。治伤要药，药是钱，你身上没几个钱。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "不过你要真闲着，替婆婆做件事。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "村后林子，背阴的地方长止血草。叶背带霜，掐断了有暗红的汁，那才是好药。采三株回来。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
       {
         "choice": [
-          { "text": "好。", "next": "yaopo_accept" },
-          { "text": "我记下了。", "next": "yaopo_accept" }
+          {
+            "text": "好。",
+            "next": "yaopo_accept"
+          },
+          {
+            "text": "我记下了。",
+            "next": "yaopo_accept"
+          }
         ]
       }
     ],
@@ -452,54 +1202,254 @@
   {
     "id": "yaopo_accept",
     "lines": [
-      { "speaker": "药婆", "text": "（她往你手里塞了一小包东西）路上嚼。别空着肚子进林子。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "多谢婆婆。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "action": "accept_quest:side_herb" }
+      {
+        "speaker": "药婆",
+        "text": "（她往你手里塞了一小包东西）路上嚼。别空着肚子进林子。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "多谢婆婆。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "action": "accept_quest:side_herb"
+      }
     ],
     "next": ""
   },
   {
     "id": "yaopo_wait",
     "lines": [
-      { "speaker": "药婆", "text": "药呢？", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "还不够。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "三株。一株都不能少。少一株，药就成了毒。", "portrait": "res://assets/portrait/yaopo.png" }
+      {
+        "speaker": "药婆",
+        "text": "药呢？",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "还不够。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "三株。一株都不能少。少一株，药就成了毒。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      }
     ],
     "next": ""
   },
   {
     "id": "yaopo_done",
     "lines": [
-      { "speaker": "", "text": "你把三株止血草摊在药案上。药婆一株一株捏起来，对着灯看，看了很久。" },
-      { "speaker": "药婆", "text": "……叶背带霜，汁是暗红的。是你自己挑的？", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "沈青崖", "text": "婆婆说的，我记着。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "药婆", "text": "（她哼了一声）记性好，是学武的料。可惜命不好。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "speaker": "药婆", "text": "拿去。回春丹，一颗能压住半条命。", "portrait": "res://assets/portrait/yaopo.png" },
-      { "action": "complete_quest:side_herb" }
+      {
+        "speaker": "",
+        "text": "你把三株止血草摊在药案上。药婆一株一株捏起来，对着灯看，看了很久。"
+      },
+      {
+        "speaker": "药婆",
+        "text": "……叶背带霜，汁是暗红的。是你自己挑的？",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "婆婆说的，我记着。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "（她哼了一声）记性好，是学武的料。可惜命不好。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "拿去。回春丹，一颗能压住半条命。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "action": "complete_quest:side_herb"
+      }
     ],
     "next": ""
   },
-
   {
     "id": "shrine_supply",
     "lines": [
-      { "speaker": "", "text": "油布包被雨水泡得发沉。你抖开它——" },
-      { "speaker": "", "text": "一柄没有锋的断剑，剑柄缠着早已褪色的旧布条；一只陶罐，罐口塞着三层布，里头是三枚蜡封的药丸。" },
-      { "speaker": "沈青崖", "text": "……像是有人算准了我会在这儿醒。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "", "text": "庙外的雨小了些。远处那一点灯火，是梧桐村。" },
-      { "action": "give_item:duanshui_jian:1" },
-      { "action": "give_item:jine_yao:3" },
-      { "action": "set_flag:shrine_supplied" }
+      {
+        "speaker": "",
+        "text": "油布包被雨水泡得发沉。你抖开它——"
+      },
+      {
+        "speaker": "",
+        "text": "一柄没有锋的断剑，剑柄缠着早已褪色的旧布条；一只陶罐，罐口塞着三层布，里头是三枚蜡封的药丸。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……像是有人算准了我会在这儿醒。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "庙外的雨小了些。远处那一点灯火，是梧桐村。"
+      },
+      {
+        "action": "give_item:duanshui_jian:1"
+      },
+      {
+        "action": "give_item:jine_yao:3"
+      },
+      {
+        "action": "set_flag:shrine_supplied"
+      }
     ],
     "next": ""
   },
   {
     "id": "forest_sign",
     "lines": [
-      { "speaker": "", "text": "一块半埋的界石，字被苔藓吃掉了一半——「梧桐村 界」。" },
-      { "speaker": "", "text": "再往里，土路分成两股。一股往北，踩得结实些；一股往东，钻进灌木里。" },
-      { "speaker": "沈青崖", "text": "……踩得结实的，是人常走的。", "portrait": "res://assets/portrait/shenqingya.png" },
-      { "speaker": "沈青崖", "text": "可这半个月，村里没人走山路。", "portrait": "res://assets/portrait/shenqingya.png" }
+      {
+        "speaker": "",
+        "text": "一块半埋的界石，字被苔藓吃掉了一半——「梧桐村 界」。"
+      },
+      {
+        "speaker": "",
+        "text": "再往里，土路分成两股。一股往北，踩得结实些；一股往东，钻进灌木里。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……踩得结实的，是人常走的。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "可这半个月，村里没人走山路。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      }
+    ],
+    "next": ""
+  },
+  {
+    "id": "inn_talk",
+    "lines": [
+      {
+        "speaker": "小二",
+        "text": "住店？天字号早没了，柴房边上还剩一间。被褥是干净的，就是夜里有点漏风。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "多少钱？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "看您这一身，也不像有钱的。帮我劈半垛柴，房钱就抵了。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "对了，夜里别开窗。山风里夹着哨子声，一阵一阵的，瘆人。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "哨子？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "小二",
+        "text": "黑风口那边探子传信用的。这话我可只跟您说——别让柳伯知道是我说的。",
+        "portrait": "res://assets/portrait/xiaoer_hd.png"
+      }
+    ],
+    "next": ""
+  },
+  {
+    "id": "herb_talk",
+    "lines": [
+      {
+        "speaker": "药婆",
+        "text": "又来了。手上的伤，添了几道？",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "不碍事。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "练武的都爱说不碍事。等真碍事了，就来不及了。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "柜子里第三格，止血草，自己拿。第五格别碰。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "第五格是什么？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "……不该问的。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      },
+      {
+        "speaker": "药婆",
+        "text": "你腰上那柄剑，夜里会响。老婆子耳朵背，都听得见。",
+        "portrait": "res://assets/portrait/yaopo_hd.png"
+      }
+    ],
+    "next": ""
+  },
+  {
+    "id": "liubo_scroll",
+    "lines": [
+      {
+        "speaker": "",
+        "text": "案上摊着半卷旧纸，边角被香火熏得发黄。纸页上写着一行小字——「梧桐剑谱·卷三」。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……剑谱？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "纸页边缘有一道焦痕，像是从火里抢出来的。卷尾的落款被水浸过，只留下半个印。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "柳伯守着的，到底是这个村子，还是这半卷纸？",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      }
+    ],
+    "next": ""
+  },
+  {
+    "id": "smith_rack",
+    "lines": [
+      {
+        "speaker": "",
+        "text": "兵器架上挂着几把旧刀，刀口都卷了。最上层却空着一格木托，积了薄灰。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "这里以前放过一把剑。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      },
+      {
+        "speaker": "",
+        "text": "灰尘里有一道细长的剑形印子，比寻常刀剑都要长，剑柄那头还留着烧焦的木痕。"
+      },
+      {
+        "speaker": "沈青崖",
+        "text": "……老铁的铺子里，为什么会有这种东西。",
+        "portrait": "res://assets/portrait/shenqingya_hd.png"
+      }
     ],
     "next": ""
   }

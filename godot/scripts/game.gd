@@ -13,7 +13,6 @@ const SAVE_FMT := "user://canghai_save_%d.json"
 
 signal quest_updated()                       # 任务有变化（HUD/日志刷新）
 signal notify(text: String)                  # 顶部飘字提示
-signal battle_requested(battle_key: String)  # 剧情触发战斗
 signal chapter_end_requested()               # 章节结算
 
 # --- 系统对象（C++ 或 fallback，接口一致） ---
@@ -28,9 +27,16 @@ var db_error := ""
 
 # --- 世界流转 ---
 var next_spawn: String = ""        # 下一个场景的出生点名（village 等场景读取）
-var pending_battle: String = ""    # 对话 action "battle:xxx" 留下的待处理战斗
-var current_scene_key: String = "" # "title" / "village" / "forest" / "shrine" / "battle"
+var current_scene_key: String = "" # "title" / "village" / "forest" / "shrine" / "chapter_end"
 var player_name: String = "沈青崖"
+
+# --- 设置（语言/窗口模式/音量），持久化到 user://settings.cfg ---
+const SETTINGS_PATH := "user://settings.cfg"
+var settings: Dictionary = {
+	"lang": "zh",
+	"window_mode": "windowed",
+	"volume": 1.0,
+}
 
 var _fade_layer: CanvasLayer
 var _fade: ColorRect
@@ -42,10 +48,56 @@ var _switch_lock := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	randomize()
+	load_settings()
+	_apply_golden_window()
 	_build_postfx()
 	_build_fade()
 	_build_toast()
 	_init_systems()
+
+
+func load_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt := f.get_as_text()
+	f.close()
+	var j := JSON.new()
+	if j.parse(txt) != OK:
+		return
+	if j.data is Dictionary:
+		for k in (j.data as Dictionary).keys():
+			settings[k] = (j.data as Dictionary)[k]
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(settings, "\t"))
+	f.close()
+
+
+func set_setting(key: String, value: Variant) -> void:
+	settings[key] = value
+	save_settings()
+
+
+## DesignGoldenUI：窗口默认尺寸必须由公式算出（见 core/golden_geometry.gd），
+## 禁止在 project.godot 或任何地方写死外框尺寸。
+func _apply_golden_window() -> void:
+	var gg = load("res://scripts/core/golden_geometry.gd")
+	if gg == null:
+		push_warning("[Game] 缺少 golden_geometry.gd，窗口保持 project.godot 默认")
+		return
+	# 设置里存过窗口模式的话，按存档来；否则窗口化 + 黄金框
+	var fullscreen := false
+	if settings.has("window_mode"):
+		fullscreen = String(settings["window_mode"]) == "fullscreen"
+	if fullscreen:
+		gg.set_display_mode(true)
+	else:
+		gg.apply_window_geometry(true)
 
 
 # =====================================================================
@@ -122,7 +174,7 @@ func _on_quest_signal(a = null, b = null, c = null) -> void:
 # =====================================================================
 #  剧情动作（对话里的 "action" 字段）
 #  支持：accept_quest / complete_quest / report / set_flag / give_item
-#        battle / scene / add_silver / heal / chapter_end
+#        scene / add_silver / heal / chapter_end / flag
 # =====================================================================
 func run_action(action: String) -> void:
 	var a := action.strip_edges()
@@ -163,8 +215,18 @@ func run_action(action: String) -> void:
 				toast("获得 %s ×%d" % [nm, n])
 
 		"battle":
-			pending_battle = parts[1].strip_edges() if parts.size() > 1 else "default"
-			battle_requested.emit(pending_battle)
+			# 战斗系统已移除。剧情里残留的 action "battle:xxx" 不再进入战斗，
+			# 改为把对应剧情标记直接置位，保证老存档/老对话不会卡住流程。
+			var bkey := parts[1].strip_edges() if parts.size() > 1 else "default"
+			if gs != null:
+				match bkey:
+					"chicken_dogs":
+						gs.set_flag("forest_dogs_done", true)
+					"shanzei_zhencha", "forest_ambush":
+						gs.set_flag("forest_zhencha_done", true)
+					"boss_night":
+						gs.set_flag("boss_defeated", true)
+			quests.report_event("kill", "yegou", 2)
 
 		"scene":
 			if parts.size() > 1:
@@ -256,9 +318,12 @@ const SCENE_PATHS := {
 	"intro": "res://scenes/Intro.tscn",
 	"main": "res://scenes/Main.tscn",
 	"village": "res://scenes/village/Village.tscn",
+	"inn_interior": "res://scenes/inn/InnInterior.tscn",
+	"herb_interior": "res://scenes/herb/HerbInterior.tscn",
+	"liubo_home": "res://scenes/home/LiuboHome.tscn",
+	"smithy": "res://scenes/smith/Smithy.tscn",
 	"forest": "res://scenes/village/Forest.tscn",
 	"shrine": "res://scenes/village/Shrine.tscn",
-	"battle": "res://scenes/battle/Battle.tscn",
 	"chapter_end": "res://scenes/ui/ChapterEnd.tscn",
 }
 
@@ -295,81 +360,91 @@ func _goto_path(path: String) -> void:
 
 
 # =====================================================================
-#  战斗衔接
+#  遭遇 / 实时战斗配置
 # =====================================================================
-## 剧情战斗配置表：battle key -> 敌我阵容
-##
-## BOSS 战是**单挑**：剧情上 boss_before 只有沈青崖与独眼豹对话，
-## boss_after 里村人是「才从祠堂出来」，说明战前村民都不在场。
-## 独眼豹也已按单挑平衡过（hp=125 / atk=20，Lv4 可稳胜）。
-func get_battle_config(key: String) -> Dictionary:
+## 每个遭遇 -> 出哪些敌人 + 胜利后置位的 flag + 要上报的任务目标。
+## 战斗形式和旧回合制不同：敌人直接出现在大世界里，玩家走位 + J/K/L 出招。
+var post_dialogue: String = ""
+
+
+func get_encounter_config(encounter_key: String) -> Dictionary:
 	var cfgs := {
-		"boss_night": {
-			"party": ["player"],
-			"enemies": ["shanzei_toumu"],
-			"bg": "res://assets/bg/battle_bg_village.png",
-			"title": "夜袭·独眼豹",
-			"on_victory_dialogue": "boss_after",
-			"report_kind": "kill",
-		},
 		"chicken_dogs": {
-			"party": ["player"],
 			"enemies": ["yegou", "yegou"],
-			"bg": "res://assets/bg/battle_bg_forest.png",
+			"flag": "forest_dogs_done",
+			"report": ["kill", "yegou", 2],
 			"title": "林间野狗",
-			"on_victory_dialogue": "",
-			"report_kind": "kill",
 		},
 		"shanzei_zhencha": {
-			"party": ["player"],
 			"enemies": ["shanzei_zhencha"],
-			"bg": "res://assets/bg/battle_bg_forest.png",
+			"flag": "forest_zhencha_done",
+			"report": ["kill", "shanzei_zhencha", 2],
 			"title": "山道斥候",
-			"on_victory_dialogue": "",
-			"report_kind": "kill",
 		},
 		"forest_ambush": {
-			"party": ["player"],
 			"enemies": ["shanzei_zhencha", "yegou"],
-			"bg": "res://assets/bg/battle_bg_forest.png",
+			"flag": "forest_ambush_done",
+			"report": ["kill", "shanzei_zhencha", 1],
 			"title": "林道伏击",
-			"on_victory_dialogue": "",
-			"report_kind": "kill",
+		},
+		"boss_night": {
+			"enemies": ["shanzei_toumu"],
+			"flag": "boss_defeated",
+			"report": ["kill", "shanzei_toumu", 1],
+			"title": "夜袭·独眼豹",
 		},
 	}
-	return cfgs.get(key, {})
+	return cfgs.get(encounter_key, {})
 
 
-## 由 Battle 场景在结束后调用：把剧情往后推
-func finish_battle(battle_key: String, victory: bool) -> void:
-	var cfg := get_battle_config(battle_key)
-	var dlg := String(cfg.get("on_victory_dialogue", "")) if victory else ""
+func has_encounter(encounter_key: String) -> bool:
+	return not get_encounter_config(encounter_key).is_empty()
 
-	# 遭遇战标记：**只有胜利才置位**，战败可重新触发。
-	# 之前是场景侧在开战前无条件置位，导致战败后该遭遇区永久失效。
-	if victory and gs != null:
-		match String(battle_key):
-			"chicken_dogs":
-				gs.set_flag("forest_dogs_done", true)
-			"shanzei_zhencha":
-				gs.set_flag("forest_zhencha_done", true)
-			"forest_ambush":
-				gs.set_flag("forest_ambush_done", true)
 
-	# 战败：回村并把气血补到一个能继续玩的值（不做全灭惩罚，Demo 以流程为重）
-	if not victory and gs != null:
-		gs.set_hp(maxi(1, int(gs.get_max_hp() * 0.4)))
-		gs.set_mp(gs.get_max_mp())
-		toast("你被打倒了……回村调息后再来。")
+## 实时战斗胜利结算：置位 flag + 上报任务 + 弹提示
+func on_encounter_won(encounter_key: String) -> void:
+	var cfg := get_encounter_config(encounter_key)
+	if cfg.is_empty():
+		return
+	if gs != null and cfg.has("flag"):
+		gs.set_flag(String(cfg["flag"]), true)
+	if quests != null:
+		if cfg.has("flag"):
+			# flag 类任务目标要靠 report_event("flag", ...) 才会刷新
+			quests.report_event("flag", String(cfg["flag"]), 1)
+		if cfg.has("report") and Array(cfg["report"]).size() >= 3:
+			var r: Array = cfg["report"]
+			quests.report_event(String(r[0]), String(r[1]), int(r[2]))
+	quest_updated.emit()
 
-	# 先把状态摆好，再切场景（切场景是异步淡出的，顺序必须固定）
-	post_dialogue = dlg
-	next_spawn = "center" if dlg != "" else "start"
+
+## 兼容旧调用点（森林 / 村庄仍会调 resolve_encounter）。
+## 现在它不再"直接判定打赢"，而是要求宿主世界启动实时战斗。
+## 返回 true 表示已经开始战斗，调用方应等待回调。
+func resolve_encounter(encounter_key: String) -> bool:
+	var cfg := get_encounter_config(encounter_key)
+	if cfg.is_empty():
+		return false
+	_pending_encounter = encounter_key
+	return true
+
+
+var _pending_encounter: String = ""
+
+
+func take_pending_encounter() -> String:
+	var k := _pending_encounter
+	_pending_encounter = ""
+	return k
+
+
+## BOSS 夜袭收尾：打赢后播 boss_after 并回村结算
+func finish_boss_encounter() -> void:
+	on_encounter_won("boss_night")
+	post_dialogue = "boss_after"
+	next_spawn = "center"
 	current_scene_key = "village"
 	_goto_path(String(SCENE_PATHS["village"]))
-
-
-var post_dialogue: String = ""
 
 
 ## 章节结算：进入 ChapterEnd 场景
@@ -426,6 +501,10 @@ func load_game(slot: int = 1) -> bool:
 	if quests != null and quests.has_method("from_dict") and data.get("quests") is Dictionary:
 		quests.from_dict(data["quests"])
 	player_name = String(data.get("player_name", "沈青崖"))
+	# 恢复存档时所在场景。save_game() 已经写了 scene_key，这里必须读回来，
+	# 否则读档后 current_scene_key 停留在 ""，title.gd 只能退化成"回村"。
+	if data.get("scene_key") is String:
+		current_scene_key = String(data["scene_key"])
 	quest_updated.emit()
 	toast("已读档")
 	return true

@@ -8,9 +8,9 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = $PSScriptRoot
 
-$CMake = "D:\CLion 2026.2.3\bin\cmake\win\x64\bin\cmake.exe"
-$Ninja = "D:\CLion 2026.2.3\bin\ninja\win\x64\ninja.exe"
-$MingwBin = "D:\CLion 2026.2.3\bin\mingw\bin"
+$CMake = "D:\CLion 2026.2.1\bin\cmake\win\x64\bin\cmake.exe"
+$Ninja = "D:\CLion 2026.2.1\bin\ninja\win\x64\ninja.exe"
+$MingwBin = "D:\CLion 2026.2.1\bin\mingw\bin"
 
 foreach ($p in @($CMake, $Ninja, "$MingwBin\g++.exe")) {
     if (-not (Test-Path $p)) { throw "找不到工具链文件: $p" }

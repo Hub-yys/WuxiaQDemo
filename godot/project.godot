@@ -7,7 +7,7 @@ config_version=5
 
 config/name="沧海行"
 config/description="一款 Q 版 2D 武侠 RPG Demo —— C++ 逻辑 + Godot 4.7 渲染"
-run/main_scene="res://scenes/PlayerHDTest.tscn"
+run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/ui/icon.png"
 boot_splash/bg_color=Color(0.0784314, 0.0627451, 0.054902, 1)
@@ -19,10 +19,10 @@ Game="*res://scripts/game.gd"
 
 [display]
 
+; 设计分辨率（画面逻辑坐标系）。真实窗口外框由 core/golden_geometry.gd
+; 按 DesignGoldenUI 公式在运行时算出并 apply，这里不写死窗口尺寸。
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/size/window_width_override=1600
-window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
