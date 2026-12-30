@@ -1,0 +1,21 @@
+; ===========================================================================
+;  《沧海行》GDExtension 描述文件
+;
+;  Godot 只有在 --path 指向的工程里发现 *.gdextension 时才会加载 C++ 模块。
+;  缺了这个文件，日志里只会看到「内核: GDScript(兜底)」，所有 C++ 玩法系统
+;  （战斗/任务/对话/数据库）都不会注册。
+;
+;  entry_symbol 必须与 src/register_types.cpp 里 GDE_EXPORT 的符号名一致。
+;  库文件名由 CMakeLists.txt 生成：
+;      lib + canghai + .windows.editor.x86_64 + .dll
+; ===========================================================================
+[configuration]
+
+entry_symbol = "canghai_library_init"
+compatibility_minimum = "4.7"
+reloadable = true
+
+[libraries]
+
+windows.debug.x86_64 = "res://bin/libcanghai.windows.editor.x86_64.dll"
+windows.release.x86_64 = "res://bin/libcanghai.windows.editor.x86_64.dll"
